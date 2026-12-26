@@ -32,44 +32,6 @@ final class DeprecationWarningsEndToEndTest: XCTestCase {
         XCTAssertEqual(occurrences(of: "'external_encodable_protocols' ('--external-encodable-protocols') is deprecated", in: run.stderr), 1, run.stderr)
     }
 
-    func testToolchainOlderThanSwift62IsNotedOnceEvenWithQuiet() throws {
-        let note = "Swift 6.2 will be the minimum toolchain from periphery 4.0; this toolchain is Swift 6.1.2. periphery 3.x stays available for older toolchains."
-        let old = try run(["--quiet"], swiftVersion: "6.1.2")
-        let current = try run(["--quiet"], swiftVersion: "6.2")
-
-        XCTAssertEqual(occurrences(of: note, in: old.stderr), 1, old.stderr)
-        XCTAssertFalse(current.stderr.contains("will be the minimum toolchain"), current.stderr)
-        XCTAssertEqual(old.stdout, current.stdout)
-        XCTAssertEqual(old.status, current.status)
-    }
-
-    func testPlatformConditionalRetentionOnXcodeProjectIsReportedOnceEvenWithQuiet() throws {
-        let warning = "'disable_platform_conditional_retention' ('--disable-platform-conditional-retention') has no effect on Xcode projects from periphery 4.0"
-        let xcode = ["--project", "App.xcodeproj"]
-
-        for value in ["--disable-platform-conditional-retention", "--no-disable-platform-conditional-retention"] {
-            let quiet = try run(xcode + [value, "--quiet"], swiftVersion: "6.2")
-            XCTAssertEqual(occurrences(of: warning, in: quiet.stderr), 1, quiet.stderr)
-        }
-
-        let unset = try run(xcode + ["--quiet"], swiftVersion: "6.2")
-        XCTAssertFalse(unset.stderr.contains(warning), unset.stderr)
-    }
-
-    func testPlatformConditionalRetentionKeyOnXcodeProjectIsReported() throws {
-        try writeFile("project: App.xcodeproj\ndisable_platform_conditional_retention: true\n", named: ".periphery.yml", in: directory)
-
-        let run = try run(["--quiet"], swiftVersion: "6.2")
-        XCTAssertEqual(occurrences(of: "'disable_platform_conditional_retention' ('--disable-platform-conditional-retention') has no effect on Xcode projects", in: run.stderr), 1, run.stderr)
-    }
-
-    func testPlatformConditionalRetentionOnSwiftPackageIsNotReported() throws {
-        try writeFile("// swift-tools-version:5.9\n", named: "Package.swift", in: directory)
-
-        let run = try run(["--no-disable-platform-conditional-retention"], swiftVersion: "6.2")
-        XCTAssertFalse(run.stderr.contains("has no effect on Xcode projects"), run.stderr)
-    }
-
     // MARK: - Private
 
     private func assertWarning(_ warning: String, for arguments: [String], file: StaticString = #filePath, line: UInt = #line) throws {

@@ -11,8 +11,10 @@ import SystemPackage
 public extension FilePath {
     /// - Parameter onUnreadableDirectory: Called for each directory whose contents cannot be listed while expanding
     ///   a globstar; its files are missing from the result. Callers pass `Logger.warnUnreadableDirectory`.
+    /// - Parameter excludingDirectoryPaths: Directories that a globstar does not search.
     static func glob(
         _ pattern: String,
+        excludingDirectoryPaths: Set<FilePath> = [],
         onUnreadableDirectory: @escaping (FilePath, any Error) -> Void
     ) -> Set<FilePath> {
         let absolutePattern = FilePath(pattern).isRelative ? "\(FilePath.current.string)/\(pattern)" : pattern
@@ -20,6 +22,7 @@ public extension FilePath {
         return Glob(
             pattern: absolutePattern,
             excludedDirectories: [".build", "node_modules", ".gems", "gems", ".swiftpm"],
+            excludedDirectoryPaths: excludingDirectoryPaths.mapSet { $0.lexicallyNormalized().string },
             onUnreadableDirectory: onUnreadableDirectory
         ).paths.mapSet { FilePath($0).lexicallyNormalized() }
     }
@@ -36,6 +39,7 @@ public extension FilePath {
 ///    - When the pattern ends with a trailing slash, only directories are matched.
 private final class Glob {
     private let excludedDirectories: [String]
+    private let excludedDirectoryPaths: Set<String>
     private let onUnreadableDirectory: (FilePath, any Error) -> Void
     private var isDirectoryCache: [String: Bool] = [:]
 
@@ -44,9 +48,11 @@ private final class Glob {
     init(
         pattern: String,
         excludedDirectories: [String],
+        excludedDirectoryPaths: Set<String>,
         onUnreadableDirectory: @escaping (FilePath, any Error) -> Void
     ) {
         self.excludedDirectories = excludedDirectories
+        self.excludedDirectoryPaths = excludedDirectoryPaths
         self.onUnreadableDirectory = onUnreadableDirectory
 
         let hasTrailingGlobstarSlash = pattern.hasSuffix("**/")
@@ -157,6 +163,10 @@ private final class Glob {
             }
 
             let subPathURL = url.appendingPathComponent(subPath, isDirectory: true)
+
+            if excludedDirectoryPaths.contains(FilePath(subPathURL.path).lexicallyNormalized().string) {
+                return []
+            }
 
             guard isDirectory(path: subPathURL.path) else {
                 return []

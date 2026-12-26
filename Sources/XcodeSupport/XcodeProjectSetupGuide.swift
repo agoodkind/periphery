@@ -12,13 +12,14 @@ public final class XcodeProjectSetupGuide: SetupGuideHelpers, SetupGuide {
     private let xcodebuild: Xcodebuild
 
     public convenience init?(configuration: Configuration, shell: Shell, logger: Logger) {
+        let excludedDirectories = Self.bazelConvenienceSymlinks()
         let workspacePaths = FilePath
-            .glob("**/*.xcworkspace", onUnreadableDirectory: logger.warnUnreadableDirectory)
+            .glob("**/*.xcworkspace", excludingDirectoryPaths: excludedDirectories, onUnreadableDirectory: logger.warnUnreadableDirectory)
             .filter {
                 // Swift Package Manager generates a xcworkspace inside the xcodeproj that isn't useful.
                 !$0.string.contains(".xcodeproj/")
             }
-        let projectPaths = FilePath.glob("**/*.xcodeproj", onUnreadableDirectory: logger.warnUnreadableDirectory)
+        let projectPaths = FilePath.glob("**/*.xcodeproj", excludingDirectoryPaths: excludedDirectories, onUnreadableDirectory: logger.warnUnreadableDirectory)
 
         if workspacePaths.isEmpty, projectPaths.isEmpty {
             return nil
@@ -138,6 +139,27 @@ public final class XcodeProjectSetupGuide: SetupGuideHelpers, SetupGuide {
     }
 
     // MARK: - Private
+
+    /// The links that Bazel creates in the workspace. They contain build outputs, not projects of the user.
+    private static func bazelConvenienceSymlinks() -> Set<FilePath> {
+        let root = FilePath.current.lexicallyNormalized()
+        guard root.appending("MODULE.bazel").exists || root.appending("WORKSPACE").exists else { return [] }
+
+        var names = ["bazel-bin", "bazel-out", "bazel-testlogs"]
+        if let workspaceName = root.lastComponent?.string {
+            names.append("bazel-\(workspaceName)")
+        }
+
+        return names.compactMapSet { name in
+            let path = root.appending(name)
+            guard let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: path.string) else { return nil }
+
+            let target = FilePath.makeAbsolute(destination, relativeTo: root).lexicallyNormalized()
+            guard target.components.contains(where: { $0.string == "execroot" }) else { return nil }
+
+            return path
+        }
+    }
 
     private func getPodSchemes(in project: XcodeProjectlike) throws -> Set<String> {
         let path = project.sourceRoot.appending("Pods/Pods.xcodeproj")
