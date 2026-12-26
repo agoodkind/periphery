@@ -37,9 +37,17 @@ struct SuggestedPlan {
 }
 
 final class PlanSuggester {
+    /// Keep the session until the process exits. Foundation on Linux can abort
+    /// the process when it frees a session that has an open connection.
+    /// https://github.com/swiftlang/swift-corelibs-foundation/issues/5203
+    private static let urlSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 10
+        return URLSession(configuration: config)
+    }()
+
     private let logger: Logger
     private let loc: Int
-    private let urlSession: URLSession
     private var suggestedPlan: SuggestedPlan?
     private let semaphore: DispatchSemaphore
 
@@ -58,14 +66,7 @@ final class PlanSuggester {
     ) {
         self.logger = logger
         self.loc = loc
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 10
-        urlSession = URLSession(configuration: config)
         semaphore = DispatchSemaphore(value: 0)
-    }
-
-    deinit {
-        urlSession.invalidateAndCancel()
     }
 
     func run() {
@@ -85,7 +86,7 @@ final class PlanSuggester {
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
-        let task = urlSession.dataTask(with: request) { [weak self] data, _, error in
+        let task = Self.urlSession.dataTask(with: request) { [weak self] data, _, error in
             guard let self else { return }
             guard error == nil,
                   let data,
