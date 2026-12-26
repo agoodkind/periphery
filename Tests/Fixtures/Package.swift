@@ -20,15 +20,23 @@ let retentionFixturesExcludedOnLinux: [String] = []
 let knownSwiftBugsFixturesExcludedOnLinux: [String] = []
 #endif
 
-// `@c`, `@section` and `@used` need Swift 6.2; their tests are macOS-only.
-#if compiler(>=6.2)
-let linkageFixturesNeedingSwift62: [String] = []
+// `@c`, `@section` and `@used` need Swift 6.3; their tests are macOS-only.
+#if compiler(>=6.3)
+let linkageFixturesNeedingSwift63: [String] = []
 #else
-let linkageFixturesNeedingSwift62 = [
+let linkageFixturesNeedingSwift63 = [
     "testRetainsCFunction.swift",
     "testRetainsSectionGlobal.swift",
     "testRetainsUsedGlobal.swift",
 ]
+#endif
+
+// The 6.6 development compiler fails its own symbol check on functions with property wrapper parameters.
+// Remove this setting when the nightly toolchain compiles `testBareWrapperInitializersCalledImplicitly.swift` without it.
+#if compiler(>=6.6)
+let parameterFixturesSwiftSettings: [SwiftSetting] = [.unsafeFlags(["-Xfrontend", "-validate-tbd-against-ir=none"])]
+#else
+let parameterFixturesSwiftSettings: [SwiftSetting] = []
 #endif
 
 var targets: [PackageDescription.Target] = [
@@ -125,7 +133,8 @@ var targets: [PackageDescription.Target] = [
         exclude: knownSwiftBugsFixturesExcludedOnLinux
     ),
     .target(
-        name: "UnusedParameterRetentionFixtures"
+        name: "UnusedParameterRetentionFixtures",
+        swiftSettings: parameterFixturesSwiftSettings
     ),
     .target(
         name: "TypeSyntaxInspectorFixtures"
@@ -138,7 +147,7 @@ var targets: [PackageDescription.Target] = [
     ),
     .target(
         name: "LinkageRetentionFixtures",
-        exclude: linkageFixturesNeedingSwift62,
+        exclude: linkageFixturesNeedingSwift63,
         swiftSettings: [
             .unsafeFlags(["-enable-experimental-feature", "Extern"]) // For the @_extern(c) declarations.
         ]

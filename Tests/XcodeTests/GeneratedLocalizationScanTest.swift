@@ -154,16 +154,18 @@ final class GeneratedLocalizationScanTest: XCTestCase {
         #endif
     }
 
-    private func run(executable: URL, arguments: [String]) throws -> (status: Int32, output: String) {
-        let process = Process()
-        process.executableURL = executable
-        process.arguments = arguments
-        let outputPipe = Pipe()
-        process.standardOutput = outputPipe
-        process.standardError = outputPipe
-        try process.run()
-        let data = try outputPipe.fileHandleForReading.readToEnd() ?? Data()
-        process.waitUntilExit()
-        return try (process.terminationStatus, XCTUnwrap(String(data: data, encoding: .utf8)))
-    }
+    #if compiler(>=6.2)
+        private func run(executable: URL, arguments: [String]) throws -> (status: Int32, output: String) {
+            let process = Process()
+            process.executableURL = executable
+            process.arguments = arguments
+            let outputPipe = Pipe()
+            process.standardOutput = outputPipe
+            process.standardError = outputPipe
+            try process.run()
+            let data = try outputPipe.fileHandleForReading.readToEnd() ?? Data()
+            process.waitUntilExit()
+            return try (process.terminationStatus, XCTUnwrap(String(data: data, encoding: .utf8)))
+        }
+    #endif
 }

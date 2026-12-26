@@ -89,6 +89,7 @@ struct ObservedStoreView: View {
 }
 
 @available(macOS 14, *)
+@MainActor
 func retainObservationModels() {
     let store = ObservedStore()
     store.bump()

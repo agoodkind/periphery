@@ -25,13 +25,15 @@ import XCTest
             }
         }
 
-        func testRetainsCFunction() {
-            analyze {
-                assertReferenced(.functionFree("exportedWithC()"))
-                assertReferenced(.functionFree("exportedWithNamedC()"))
-                assertNotReferenced(.functionFree("plainAfterC()"))
+        #if compiler(>=6.3)
+            func testRetainsCFunction() {
+                analyze {
+                    assertReferenced(.functionFree("exportedWithC()"))
+                    assertReferenced(.functionFree("exportedWithNamedC()"))
+                    assertNotReferenced(.functionFree("plainAfterC()"))
+                }
             }
-        }
+        #endif
 
         func testRetainsSilgenNameDefinition() {
             analyze {
@@ -40,21 +42,25 @@ import XCTest
             }
         }
 
-        func testRetainsUsedGlobal() {
-            analyze {
-                assertReferenced(.globalVar("keptGlobal"))
-                assertReferenced(.functionFree("keptFunction()"))
-                assertNotReferenced(.globalVar("plainGlobalAfterUsed"))
+        #if compiler(>=6.3)
+            func testRetainsUsedGlobal() {
+                analyze {
+                    assertReferenced(.globalVar("keptGlobal"))
+                    assertReferenced(.functionFree("keptFunction()"))
+                    assertNotReferenced(.globalVar("plainGlobalAfterUsed"))
+                }
             }
-        }
+        #endif
 
-        func testRetainsSectionGlobal() {
-            analyze {
-                assertReferenced(.globalVar("sectionOnly"))
-                assertReferenced(.globalVar("sectionAndUsed"))
-                assertNotReferenced(.globalVar("plainGlobalAfterSection"))
+        #if compiler(>=6.3)
+            func testRetainsSectionGlobal() {
+                analyze {
+                    assertReferenced(.globalVar("sectionOnly"))
+                    assertReferenced(.globalVar("sectionAndUsed"))
+                    assertNotReferenced(.globalVar("plainGlobalAfterSection"))
+                }
             }
-        }
+        #endif
 
         func testReportsBodylessSilgenNameDeclaration() {
             analyze {
@@ -79,9 +85,11 @@ import XCTest
         }
     }
 
-    private extension DeclarationDescription {
-        static func globalVar(_ name: String) -> Self {
-            self.init(kind: .varGlobal, name: name, line: nil)
+    #if compiler(>=6.3)
+        private extension DeclarationDescription {
+            static func globalVar(_ name: String) -> Self {
+                self.init(kind: .varGlobal, name: name, line: nil)
+            }
         }
-    }
+    #endif
 #endif

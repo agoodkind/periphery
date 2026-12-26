@@ -1,8 +1,8 @@
-@testable import TestShared
-import XCTest
-
 // The fixture needs Swift 6.2 (InlineArray) and is left out of the fixture package on older toolchains.
 #if compiler(>=6.2)
+    @testable import TestShared
+    import XCTest
+
     final class RedundantPublicInlineArrayAndPackTest: SPMSourceGraphTestCase {
         override static func setUp() {
             super.setUp()

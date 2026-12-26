@@ -18,8 +18,11 @@ enum LocalizationUsage {
 
     @available(iOS 16, *)
     static func generatedSymbols() -> [String] {
-        // Xcode 26+ String Catalog symbols (STRING_CATALOG_GENERATE_SYMBOLS).
-        [String(localized: .generatedUsed), String(localized: .generatedCount(3))]
+        #if compiler(>=6.2)
+            // Xcode 26+ String Catalog symbols (STRING_CATALOG_GENERATE_SYMBOLS).
+            [String(localized: .generatedUsed), String(localized: .generatedCount(3))]
+        #else
+            []
+        #endif
     }
 }
-
