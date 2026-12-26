@@ -1,0 +1,6 @@
+# These standalone scripts do not follow the size limits of the package sources.
+disabled_rules:
+  - file_length
+  - function_body_length
+  - cyclomatic_complexity
+  - function_parameter_count

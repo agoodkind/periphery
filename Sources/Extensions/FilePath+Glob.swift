@@ -9,14 +9,26 @@ import Foundation
 import SystemPackage
 
 public extension FilePath {
-    static func glob(_ pattern: String, excludingDirectoryPaths: Set<FilePath> = []) -> Set<FilePath> {
+    /// - Parameter onUnreadableDirectory: Called for each directory whose contents cannot be listed while expanding
+    ///   a globstar; its files are missing from the result. Callers pass `Logger.warnUnreadableDirectory`.
+    /// - Parameter excludingDirectoryPaths: Directories that a globstar does not search.
+    static func glob(
+        _ pattern: String,
+        excludingDirectoryPaths: Set<FilePath> = [],
+        onUnreadableDirectory: @escaping (FilePath, any Error) -> Void
+    ) -> Set<FilePath> {
         let absolutePattern = FilePath(pattern).isRelative ? "\(FilePath.current.string)/\(pattern)" : pattern
 
         return Glob(
             pattern: absolutePattern,
             excludedDirectories: [".build", "node_modules", ".gems", "gems", ".swiftpm"],
-            excludedDirectoryPaths: Set(excludingDirectoryPaths.map { $0.lexicallyNormalized().string })
+            excludedDirectoryPaths: excludingDirectoryPaths.mapSet { $0.lexicallyNormalized().string },
+            onUnreadableDirectory: onUnreadableDirectory
         ).paths.mapSet { FilePath($0).lexicallyNormalized() }
+    }
+
+    static func unreadableDirectoryMessage(_ path: FilePath, _ error: any Error) -> String {
+        "Cannot list directory '\(path.string)', its files are skipped: \(error.localizedDescription)"
     }
 }
 
@@ -28,17 +40,20 @@ public extension FilePath {
 private final class Glob {
     private let excludedDirectories: [String]
     private let excludedDirectoryPaths: Set<String>
+    private let onUnreadableDirectory: (FilePath, any Error) -> Void
     private var isDirectoryCache: [String: Bool] = [:]
 
-    fileprivate var paths: Set<String> = []
+    var paths: Set<String> = []
 
     init(
         pattern: String,
         excludedDirectories: [String],
-        excludedDirectoryPaths: Set<String>
+        excludedDirectoryPaths: Set<String>,
+        onUnreadableDirectory: @escaping (FilePath, any Error) -> Void
     ) {
         self.excludedDirectories = excludedDirectories
         self.excludedDirectoryPaths = excludedDirectoryPaths
+        self.onUnreadableDirectory = onUnreadableDirectory
 
         let hasTrailingGlobstarSlash = pattern.hasSuffix("**/")
         let includeFiles = !hasTrailingGlobstarSlash
@@ -83,7 +98,7 @@ private final class Glob {
         let searchRoot = resolve(base: base, remainder: beforeGlobstar)
 
         let directories: [URL] = if FileManager.default.fileExists(atPath: searchRoot) {
-            exploreDirectories(url: URL(fileURLWithPath: searchRoot))
+            exploreDirectories(url: URL(fileURLWithPath: searchRoot), visited: [])
         } else {
             []
         }
@@ -108,12 +123,41 @@ private final class Glob {
     private func resolve(base: URL?, remainder: String) -> String {
         guard let base else { return remainder }
 
-        let joined = remainder.isEmpty ? base : base.appendingPathComponent(remainder)
-        return FilePath(joined.path).lexicallyNormalized().string
+        let literalBase = Self.escapingGlobMetacharacters(in: FilePath(base.path).lexicallyNormalized().string)
+        guard !remainder.isEmpty else { return literalBase }
+
+        return literalBase.hasSuffix("/") ? "\(literalBase)\(remainder)" : "\(literalBase)/\(remainder)"
     }
 
-    private func exploreDirectories(url: URL) -> [URL] {
-        let subURLs = try? FileManager.default.contentsOfDirectory(atPath: url.path).flatMap { subPath -> [URL] in
+    /// `base` is a concrete directory, so its glob(3) metacharacters (including braces, see `GLOB_BRACE`) are
+    /// escaped and a directory such as `App [beta]` matches itself.
+    private static func escapingGlobMetacharacters(in path: String) -> String {
+        path.reduce(into: "") { result, character in
+            if "\\*?[]{}".contains(character) {
+                result.append("\\")
+            }
+            result.append(character)
+        }
+    }
+
+    /// Lists `url` and its subdirectories. Symbolic links are followed, but a directory already on the current
+    /// path (by device and inode) is not entered again, so a link to an ancestor cannot recurse forever.
+    private func exploreDirectories(url: URL, visited: Set<DirectoryIdentity>) -> [URL] {
+        guard let identity = DirectoryIdentity(path: url.path), !visited.contains(identity) else {
+            return []
+        }
+
+        let visited = visited.union([identity])
+
+        let subPaths: [String]
+        do {
+            subPaths = try FileManager.default.contentsOfDirectory(atPath: url.path)
+        } catch {
+            onUnreadableDirectory(FilePath(url.path), error)
+            subPaths = []
+        }
+
+        let subURLs = subPaths.flatMap { subPath -> [URL] in
             if excludedDirectories.contains(subPath) {
                 return []
             }
@@ -128,10 +172,23 @@ private final class Glob {
                 return []
             }
 
-            return exploreDirectories(url: subPathURL)
+            return exploreDirectories(url: subPathURL, visited: visited)
         }
 
-        return [url] + (subURLs ?? [])
+        return [url] + subURLs
+    }
+
+    private struct DirectoryIdentity: Hashable {
+        let device: UInt64
+        let inode: UInt64
+
+        init?(path: String) {
+            var info = stat()
+            guard stat(path, &info) == 0 else { return nil }
+
+            device = UInt64(info.st_dev)
+            inode = UInt64(info.st_ino)
+        }
     }
 
     private func isDirectory(path: String) -> Bool {
@@ -157,12 +214,9 @@ private final class Glob {
             let matches = Int(gt.gl_pathc)
         #endif
         for i in 0 ..< matches {
-            if let path = String(validatingUTF8: gt.gl_pathv[i]!) {
-                if !includeFiles {
-                    let isDirectory = isDirectory(path: path)
-                    if !includeFiles, !isDirectory {
-                        continue
-                    }
+            if let path = String(validatingCString: gt.gl_pathv[i]!) {
+                if !includeFiles, !isDirectory(path: path) {
+                    continue
                 }
 
                 paths.insert(path)

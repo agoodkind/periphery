@@ -1,0 +1,690 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/agoodkind/periphery/main/periphery.schema.json",
+  "title": "periphery configuration",
+  "description": "Configuration file of periphery: .periphery.yml, .periphery.yaml, .outskirts.yml or .outskirts.yaml.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "project": {
+      "description": "Path to the .xcodeproj or .xcworkspace.",
+      "type": "string"
+    },
+    "schemes": {
+      "description": "Schemes to build; every target they build is scanned.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "exclude_targets": {
+      "description": "Targets to exclude from indexing, by target or module name. A name that matches no target of the project is reported.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "exclude_tests": {
+      "description": "Exclude test targets from indexing.",
+      "type": "boolean",
+      "default": false
+    },
+    "index_exclude": {
+      "description": "Source file globs to leave out of indexing, added to the default ones.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": [
+        "**/*?.build/**/*",
+        "**/SourcePackages/checkouts/**"
+      ]
+    },
+    "report_exclude": {
+      "description": "Source file globs to leave out of the results, optionally per result kind with '<glob>:kind1,kind2' or {path, kinds}; the files are still indexed.",
+      "oneOf": [
+        {
+          "$ref": "#/definitions/reportExcludeEntry"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/reportExcludeEntry"
+          }
+        }
+      ],
+      "default": []
+    },
+    "report_include": {
+      "description": "Source file globs to keep in the results; supersedes report_exclude; the other files are still indexed.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "format": {
+      "description": "Output format of the results.",
+      "type": "string",
+      "enum": [
+        "xcode",
+        "csv",
+        "json",
+        "json-v2",
+        "checkstyle",
+        "codeclimate",
+        "github-actions",
+        "github-markdown",
+        "gitlab-codequality",
+        "sarif",
+        "agent"
+      ],
+      "default": "xcode"
+    },
+    "retain_public": {
+      "description": "Retain all public declarations, recommended for framework and library projects. A list of modules is read as retain_public_modules.",
+      "type": [
+        "boolean",
+        "array"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": false
+    },
+    "retain_public_modules": {
+      "description": "Modules whose public declarations are retained, for packages that mix libraries with apps or tools.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "no_retain_spi": {
+      "description": "Public SPIs to analyze even when retain_public or retain_public_modules is enabled.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "retain_files": {
+      "description": "Source file globs for which all containing declarations are retained.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "retain_assign_only_properties": {
+      "description": "Retain properties that are assigned but never read.",
+      "type": "boolean",
+      "default": false
+    },
+    "retain_assign_only_property_types": {
+      "description": "Property types to retain when assigned but never read.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "enable_unassigned_optional_analysis": {
+      "description": "Find optional properties that are read but never assigned (always nil).",
+      "type": "boolean",
+      "default": false
+    },
+    "retain_objc_accessible": {
+      "description": "Retain declarations exposed to Objective-C, implicitly (NSObject subclasses) or with @objc / @objcMembers.",
+      "type": "boolean",
+      "default": false
+    },
+    "retain_js_accessible": {
+      "description": "Retain protocols that inherit JSExport, their members and the members of conforming types that satisfy them.",
+      "type": "boolean",
+      "default": false
+    },
+    "retain_objc_annotated": {
+      "description": "Retain declarations exposed to Objective-C with @objc / @objcMembers only.",
+      "type": "boolean",
+      "default": false
+    },
+    "retain_unused_protocol_func_params": {
+      "description": "Retain unused protocol function parameters, even if unused in all conforming functions.",
+      "type": "boolean",
+      "default": false
+    },
+    "retain_unused_parameters_without_default": {
+      "description": "Retain unused function parameters that have no default value.",
+      "type": "boolean",
+      "default": false
+    },
+    "retain_swift_ui_previews": {
+      "description": "Retain SwiftUI previews.",
+      "type": "boolean",
+      "default": false
+    },
+    "disable_redundant_public_analysis": {
+      "description": "Disable identification of redundant public accessibility.",
+      "type": "boolean",
+      "default": false
+    },
+    "enable_redundant_public_members": {
+      "description": "Also find redundant public accessibility on the members of public types and extensions.",
+      "type": "boolean",
+      "default": false
+    },
+    "enable_open_final_analysis": {
+      "description": "Find redundant open accessibility and classes or members that could be final.",
+      "type": "boolean",
+      "default": false
+    },
+    "enable_empty_extension_analysis": {
+      "description": "Find extensions that declare no member and no conformance.",
+      "type": "boolean",
+      "default": false
+    },
+    "enable_redundant_access_level_analysis": {
+      "description": "Find access modifiers identical to the default of their enclosing context.",
+      "type": "boolean",
+      "default": false
+    },
+    "report_unused_type_parameters": {
+      "description": "Also report unused generic parameters of types, ignored by default as they may be phantom types.",
+      "type": "boolean",
+      "default": false
+    },
+    "report_test_only": {
+      "description": "Report the declarations used only by test code, outside the test targets.",
+      "type": "boolean",
+      "default": false
+    },
+    "disable_platform_conditional_retention": {
+      "description": "Do not retain declarations unavailable on a platform or referenced from platform conditional compilation blocks. Deprecated for Xcode projects, where 4.0 scans each platform instead; it stays for Swift packages.",
+      "type": "boolean",
+      "default": true
+    },
+    "disable_unused_import_analysis": {
+      "description": "Turn off the analysis of unused imports.",
+      "type": "boolean",
+      "default": false
+    },
+    "enable_unused_system_imports": {
+      "description": "Also analyze imports of system frameworks (experimental).",
+      "type": "boolean",
+      "default": false
+    },
+    "disable_unused_localized_string_analysis": {
+      "description": "Turn off the analysis of unused String Catalog (xcstrings) keys.",
+      "type": "boolean",
+      "default": false
+    },
+    "localized_string_catalog_exclude": {
+      "description": "String Catalog globs left out of the localized strings analysis.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": [
+        "**/InfoPlist.xcstrings",
+        "**/AppShortcuts.xcstrings"
+      ]
+    },
+    "localized_string_key_patterns": {
+      "description": "Key patterns (globs, or regular expressions between slashes) of keys used dynamically, retained from String Catalogs.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "localized_string_key_literal_match": {
+      "description": "Retain localized string keys equal to any string literal of the source.",
+      "type": "boolean",
+      "default": false
+    },
+    "retain_runtime_localized_keys": {
+      "description": "Retain every key that a localized string key built at runtime without a literal prefix may look up.",
+      "type": "boolean",
+      "default": true
+    },
+    "superfluous_ignore_comments": {
+      "description": "Report ignore comments that ignore nothing.",
+      "type": "boolean",
+      "default": true
+    },
+    "retain_unused_imported_modules": {
+      "description": "Names of imported modules to retain even when unused.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "external_encodable_protocols": {
+      "description": "Deprecated, removed in 4.0: use external_codable_protocols, which has the same effect. External protocols that inherit Encodable; the properties and CodingKey enums of conforming types are retained.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "external_codable_protocols": {
+      "description": "External protocols that inherit Codable; the properties and CodingKey enums of conforming types are retained.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "external_test_case_classes": {
+      "description": "XCTestCase subclasses that live in external targets.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "verbose": {
+      "description": "Enable verbose logging.",
+      "type": "boolean",
+      "default": false
+    },
+    "quiet": {
+      "description": "Print only the results, and the configuration file warnings on stderr.",
+      "type": "boolean",
+      "default": false
+    },
+    "color": {
+      "description": "Colored output mode.",
+      "type": "string",
+      "enum": [
+        "auto",
+        "always",
+        "never"
+      ],
+      "default": "auto"
+    },
+    "disable_update_check": {
+      "description": "Do not check for a new version.",
+      "type": "boolean",
+      "default": false
+    },
+    "strict": {
+      "description": "Exit with status 1 if any result is reported.",
+      "type": "boolean",
+      "default": false
+    },
+    "exit_codes": {
+      "description": "Exit status contract: v1 exits with status 1 on any failure; v2 exits with 1 for findings with strict or strict_baseline, 2 for an invalid configuration, 3 for a project, build, index store, git or external tool failure.",
+      "type": "string",
+      "enum": [
+        "v1",
+        "v2"
+      ],
+      "default": "v1"
+    },
+    "index_store_path": {
+      "description": "Index store paths, relative to the project root; implies skip_build.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "derived_data_path": {
+      "description": "DerivedData directories (as passed to xcodebuild -derivedDataPath), relative to the project root, whose index stores are added to index_store_path; implies skip_build.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "skip_build": {
+      "description": "Skip the project build step.",
+      "type": "boolean",
+      "default": false
+    },
+    "skip_schemes_validation": {
+      "description": "Do not check that the schemes exist.",
+      "type": "boolean",
+      "default": false
+    },
+    "clean_build": {
+      "description": "Remove existing build artifacts before building. Has no effect, with a warning, when the build is skipped, including with `index_store_path` or `derived_data_path`.",
+      "type": "boolean",
+      "default": false
+    },
+    "strict_index": {
+      "description": "Fail the scan when a source file is newer than its index data, instead of warning.",
+      "type": "boolean",
+      "default": false
+    },
+    "strict_index_coverage": {
+      "description": "Fail the scan when the index data misses a scanned target on one of the platforms it supports, or some of its source files, instead of warning or ignoring it.",
+      "type": "boolean",
+      "default": false
+    },
+    "every_variant": {
+      "description": "(4.0 preview) Build and index every build variant (platforms, configurations, condition sets) instead of one, and merge them into one scan.",
+      "type": "boolean",
+      "default": false
+    },
+    "variant_platforms": {
+      "description": "(4.0 preview) Platforms built by 'every_variant', a list or comma-separated; empty means the platforms the targets support.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "variant_configurations": {
+      "description": "(4.0 preview) Build configurations built by 'every_variant', a list or comma-separated, or 'all'; a Swift package accepts debug and release in any case; empty means Debug.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "variant_conditions": {
+      "description": "(4.0 preview) Sets of compilation conditions built by 'every_variant', one variant per set.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "variant_triples": {
+      "description": "(4.0 preview) Target triples built by 'every_variant' for Swift packages, a list or comma-separated.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "index_built_from": {
+      "description": "Git revision the index store was built from, e.g. the commit of the build that wrote it. Source files are then judged out of date when git reports them changed since this revision (modified, added, deleted or renamed, untracked files included), whatever their modification date; files outside the git working tree are still judged by date. periphery cannot check the revision: record it when building.",
+      "type": "string"
+    },
+    "cache_max_age_days": {
+      "description": "Age in days after which unused Xcode build caches are evicted at the end of a scan; 0 disables the age rule. Caches of projects that no longer exist are always evicted.",
+      "type": "integer",
+      "default": 14
+    },
+    "cache_max_size_gb": {
+      "description": "Total size in gigabytes above which the least recently used Xcode build caches are evicted at the end of a scan; 0 disables the limit.",
+      "type": "integer",
+      "default": 20
+    },
+    "build_arguments": {
+      "description": "Arguments passed to the underlying build tool (swift build or xcodebuild).",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "xcode_list_arguments": {
+      "description": "Extra arguments for the 'xcodebuild -list' call that lists schemes (guided setup).",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "relative_results": {
+      "description": "Report paths relative to the project root, or to relative_results_base.",
+      "type": "boolean",
+      "default": false
+    },
+    "relative_results_base": {
+      "description": "Directory the result paths are relative to when relative_results is in effect (command line: --relative-to).",
+      "type": "string"
+    },
+    "changed_since": {
+      "description": "Report only the results in files that changed since this git ref: committed since its merge base with HEAD, uncommitted or untracked (command line: --changed-since). The whole project is still analysed.",
+      "type": "string"
+    },
+    "changed_lines": {
+      "description": "With changed_since, report only the results on changed lines.",
+      "type": "boolean",
+      "default": false
+    },
+    "json_package_manifest_path": {
+      "description": "Package manifest as JSON (from 'swift package describe --type json', or written by hand).",
+      "type": "string"
+    },
+    "include_local_packages": {
+      "description": "Local packages of a Swift package to scan although they are outside its directory, by path relative to the project root, e.g. '../Shared'. Each one is included alone, not the packages it depends on. A path that is not a local package of the build is an error.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "retain_codable_properties": {
+      "description": "Retain properties on Codable types (including Encodable and Decodable).",
+      "type": "boolean",
+      "default": false
+    },
+    "retain_encodable_properties": {
+      "description": "Retain properties on Encodable types only.",
+      "type": "boolean",
+      "default": false
+    },
+    "retain_equatable_properties": {
+      "description": "Retain properties on Equatable types, including Hashable types.",
+      "type": "boolean",
+      "default": false
+    },
+    "retain_hashable_properties": {
+      "description": "Retain properties on Hashable types.",
+      "type": "boolean",
+      "default": false
+    },
+    "baseline": {
+      "description": "Baseline file whose entries are hidden from the results.",
+      "type": "string"
+    },
+    "write_baseline": {
+      "description": "Write the results to a baseline file, keeping the entries of baseline.",
+      "type": "string"
+    },
+    "prune_baseline": {
+      "description": "Rewrite the baseline file keeping only the entries that still match a result; requires baseline.",
+      "type": "boolean",
+      "default": false
+    },
+    "strict_baseline": {
+      "description": "Exit with status 1 if the baseline holds entries that no longer match; requires baseline.",
+      "type": "boolean",
+      "default": false
+    },
+    "baseline_format": {
+      "description": "Version of a new baseline file written by write_baseline: 2 keys the entries by declaration, 3 by result id, which includes the rule. A baseline that is read keeps its version; 'periphery baseline migrate' converts it to 3.",
+      "type": "integer",
+      "enum": [
+        2,
+        3
+      ],
+      "default": 2
+    },
+    "write_results": {
+      "description": "Also write the formatted results to a file.",
+      "type": "string"
+    },
+    "skip_stdout_results": {
+      "description": "Do not print the results to stdout; requires write_results.",
+      "type": "boolean",
+      "default": false
+    },
+    "generic_project_config": {
+      "description": "Project configuration file for other build systems.",
+      "type": "string"
+    },
+    "bazel": {
+      "description": "Scan a Bazel project.",
+      "type": "boolean",
+      "default": false
+    },
+    "bazel_filter": {
+      "description": "Filter pattern applied to the Bazel top-level targets query.",
+      "type": "string"
+    },
+    "bazel_query": {
+      "description": "Query expression used for the Bazel top-level targets, instead of the default query and bazel_filter.",
+      "type": "string"
+    },
+    "bazel_index_store": {
+      "description": "Path to a global index store populated by Bazel, used instead of the individual module stores.",
+      "type": "string"
+    },
+    "bazel_check_visibility": {
+      "description": "Enable Bazel visibility checking.",
+      "type": "boolean",
+      "default": false
+    },
+    "retain_synthesized_uses": {
+      "description": "Retain stored properties of types whose values are described through reflection (print, dump, String(describing:), interpolation).",
+      "type": "boolean",
+      "default": false
+    },
+    "retain_attributes": {
+      "description": "Retain declarations that have one of the given attributes (without the @), optionally per declaration kind with '<attribute>:kind1,kind2'.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "detect_unused_asset_catalog_colors": {
+      "description": "Find unused colors of Xcode asset catalogs.",
+      "type": "boolean",
+      "default": false
+    },
+    "detect_unused_asset_catalog_images": {
+      "description": "Find unused images of Xcode asset catalogs.",
+      "type": "boolean",
+      "default": false
+    },
+    "detect_unused_metal_functions": {
+      "description": "Find Metal functions that no Swift string literal names, and literals naming a Metal function that no .metal file declares.",
+      "type": "boolean",
+      "default": false
+    },
+    "preview": {
+      "description": "Turn on the 4.0 preview: the settings left out take their 4.0 defaults (every_variant true, exit_codes v2, baseline_format 3) and the options removed in 4.0 are errors. Only '4.0'.",
+      "type": "string",
+      "enum": [
+        "4.0"
+      ]
+    }
+  },
+  "definitions": {
+    "reportExcludeEntry": {
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "A glob, or '<glob>:kind1,kind2' to exclude only the given result kinds."
+        },
+        {
+          "type": "object",
+          "description": "A glob limited to the given result kinds.",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Source file glob."
+            },
+            "kinds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "description": "Result kinds, e.g. 'unused.function'."
+            }
+          },
+          "required": [
+            "path",
+            "kinds"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

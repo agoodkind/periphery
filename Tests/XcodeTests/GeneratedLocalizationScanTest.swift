@@ -86,6 +86,8 @@ final class GeneratedLocalizationScanTest: XCTestCase {
 
             let helperURL = temporaryURL.appendingPathComponent("SwiftUIProject/LocalizationUsage.swift")
             let originalHelper = try String(contentsOf: helperURL, encoding: .utf8)
+                // A runtime lookup would retain every key of the module.
+                .replacingOccurrences(of: "String(localized: String.LocalizationValue(key))", with: "key")
             let helper = """
 
 
@@ -99,7 +101,7 @@ final class GeneratedLocalizationScanTest: XCTestCase {
             try (originalHelper + helper).write(to: helperURL, atomically: true, encoding: .utf8)
 
             let catalogURL = temporaryURL.appendingPathComponent("SwiftUIProject/Localizable.xcstrings")
-            let catalog = #"{"sourceLanguage":"en","strings":{"generated.used":{"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Used"}}}},"generated.unused":{"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Unused"}}}},"number.of.items %lld":{"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"%lld items"}}}},"handwritten.used":{}},"version":"1.0"}"#
+            let catalog = #"{"sourceLanguage":"en","strings":{"generated.used":{"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Used"}}}},"generated.unused":{"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Unused"}}}},"number.of.items %lld":{"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"%lld items"}}}},"generated.count %lld":{"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"%lld"}}}},"handwritten.used":{}},"version":"1.0"}"#
             try catalog.write(to: catalogURL, atomically: true, encoding: .utf8)
 
             let derivedDataURL = temporaryURL.appendingPathComponent("DerivedData")
@@ -135,8 +137,8 @@ final class GeneratedLocalizationScanTest: XCTestCase {
                 arguments: scanArguments + ["--index-exclude", "**/LocalizationUsage.swift", "--quiet"]
             )
             XCTAssertEqual(unknownOwner.status, 0, unknownOwner.output)
-            XCTAssertTrue(unknownOwner.output.contains("cannot identify the catalog"), unknownOwner.output)
-            XCTAssertTrue(unknownOwner.output.contains("retained all catalog keys"), unknownOwner.output)
+            XCTAssertTrue(unknownOwner.output.contains("Cannot map the referenced localized string symbol"), unknownOwner.output)
+            XCTAssertTrue(unknownOwner.output.contains("every String Catalog key of SwiftUIProject is retained"), unknownOwner.output)
 
             let generatedURL = derivedDataURL.appendingPathComponent(
                 "Build/Intermediates.noindex/SwiftUIProject.build/Debug-iphoneos/SwiftUIProject.build/DerivedSources/GeneratedStringSymbols_Localizable.swift"
@@ -152,16 +154,18 @@ final class GeneratedLocalizationScanTest: XCTestCase {
         #endif
     }
 
-    private func run(executable: URL, arguments: [String]) throws -> (status: Int32, output: String) {
-        let process = Process()
-        process.executableURL = executable
-        process.arguments = arguments
-        let outputPipe = Pipe()
-        process.standardOutput = outputPipe
-        process.standardError = outputPipe
-        try process.run()
-        let data = try outputPipe.fileHandleForReading.readToEnd() ?? Data()
-        process.waitUntilExit()
-        return try (process.terminationStatus, XCTUnwrap(String(data: data, encoding: .utf8)))
-    }
+    #if compiler(>=6.2)
+        private func run(executable: URL, arguments: [String]) throws -> (status: Int32, output: String) {
+            let process = Process()
+            process.executableURL = executable
+            process.arguments = arguments
+            let outputPipe = Pipe()
+            process.standardOutput = outputPipe
+            process.standardError = outputPipe
+            try process.run()
+            let data = try outputPipe.fileHandleForReading.readToEnd() ?? Data()
+            process.waitUntilExit()
+            return try (process.terminationStatus, XCTUnwrap(String(data: data, encoding: .utf8)))
+        }
+    #endif
 }

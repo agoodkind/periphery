@@ -8,10 +8,10 @@ import Shared
 /// (e.g., `S.foo -> P.foo`). We invert these so protocol requirements reference their implementations
 /// (`P.foo -> S.foo`). This ensures that when code calls a method on a protocol type, the conforming
 /// implementations are transitively marked as used.
-final class ProtocolConformanceReferenceBuilder: SourceGraphMutator {
+final class ProtocolConformanceReferenceBuilder: GraphOnlyMutator {
     private let graph: SourceGraph
 
-    required init(graph: SourceGraph, configuration _: Configuration, swiftVersion _: SwiftVersion) {
+    init(graph: SourceGraph) {
         self.graph = graph
     }
 
@@ -27,7 +27,10 @@ final class ProtocolConformanceReferenceBuilder: SourceGraphMutator {
     private func referenceConformingDeclarationsImplementedInSuperclass() -> Set<Reference> {
         let protocols = graph.declarations(ofKind: .protocol)
 
-        let newReferences = Set(JobPool(jobs: Array(protocols)).flatMap { [graph] proto in
+        let jobs = protocols.map { ReadOnlyGraphPhase($0) }
+        let newReferences = Set(JobPool(jobs: jobs).flatMap { [graphPhase = ReadOnlyGraphPhase(graph)] job in
+            let graph = graphPhase.value
+            let proto = job.value
             var result: [Reference] = []
             // Find all classes that implement this protocol.
             let conformingClasses = graph.references(to: proto)
@@ -80,8 +83,8 @@ final class ProtocolConformanceReferenceBuilder: SourceGraphMutator {
                     }
                 }
             }
-            return result
-        })
+            return [ReadOnlyGraphPhase(result)]
+        }.flatMap(\.value))
         // Perform mutations on the graph based on the calculated references
         for newReference in newReferences {
             if let parent = newReference.parent {
@@ -108,13 +111,14 @@ final class ProtocolConformanceReferenceBuilder: SourceGraphMutator {
             var equivalentDeclarationKinds = [relatedReference.declarationKind]
 
             // A conforming declaration can be declared either 'class' or 'static', whereas
-            // protocol members can only be declared as 'static'.
+            // protocol members can only be declared as 'static'. Since SE-0280 an enum case
+            // can also witness a static requirement.
             if relatedReference.declarationKind == .functionMethodStatic {
-                equivalentDeclarationKinds.append(.functionMethodClass)
+                equivalentDeclarationKinds.append(contentsOf: [.functionMethodClass, .enumelement])
             } else if relatedReference.declarationKind == .functionMethodClass {
                 equivalentDeclarationKinds.append(.functionMethodStatic)
             } else if relatedReference.declarationKind == .varStatic {
-                equivalentDeclarationKinds.append(.varClass)
+                equivalentDeclarationKinds.append(contentsOf: [.varClass, .enumelement])
             } else if relatedReference.declarationKind == .varClass {
                 equivalentDeclarationKinds.append(.varStatic)
             } else if relatedReference.declarationKind == .associatedtype {
@@ -159,7 +163,7 @@ final class ProtocolConformanceReferenceBuilder: SourceGraphMutator {
             graph.add(reference, from: parent)
         }
         for declaration in declarationsToRetain {
-            graph.markRetained(declaration)
+            graph.markRetained(declaration, reason: RetentionReason(Self.self, "protocol witness of a requirement of an external protocol"))
         }
     }
 }

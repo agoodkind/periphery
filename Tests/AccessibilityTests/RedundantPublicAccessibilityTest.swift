@@ -6,7 +6,7 @@ final class RedundantPublicAccessibilityTest: SPMSourceGraphTestCase {
     override static func setUp() {
         super.setUp()
 
-        let configuration = nativeBuildConfiguration()
+        let configuration = Configuration()
         build(projectPath: AccessibilityProjectPath, configuration: configuration)
     }
 
@@ -328,6 +328,15 @@ final class RedundantPublicAccessibilityTest: SPMSourceGraphTestCase {
 
         assertNotRedundantPublicAccessibility(.class("ClassReferencedFromPublicInlinableFunction"))
         assertNotRedundantPublicAccessibility(.class("ClassReferencedFromPublicInlinableFunction_UsableFromInline"))
+    }
+
+    func testPublicInlinableAccessorAndClientEmittedFunctions() {
+        index()
+
+        assertNotRedundantPublicAccessibility(.class("ClassReferencedFromPublicInlinableProperty"))
+        assertNotRedundantPublicAccessibility(.class("ClassReferencedFromPublicInlinableGetter"))
+        assertNotRedundantPublicAccessibility(.class("ClassReferencedFromPublicAlwaysEmitIntoClientFunction"))
+        assertNotRedundantPublicAccessibility(.class("ClassReferencedFromPublicBackDeployedFunction"))
     }
 
     func testPublicInheritedAssociatedType() {

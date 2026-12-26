@@ -1,3 +1,4 @@
+import Extensions
 import Foundation
 import SourceGraph
 import SwiftParser
@@ -28,7 +29,7 @@ public struct Function: Item, Hashable {
 
 public struct Attribute {
     let name: String
-    let arguments: String?
+    let isUnavailableOnAllPlatforms: Bool
 }
 
 public struct Parameter: Item, Hashable {
@@ -57,9 +58,16 @@ public struct Parameter: Item, Hashable {
     let label: PartKind
     public let name: PartKind
     let metatype: String?
+    let hasDefaultValue: Bool
+    let isIsolated: Bool
+    let hasAttributes: Bool
     let location: Location
+    /// The items of the default value, which may use a param of an enclosing function.
+    let defaultValueItems: [Item]
 
-    public let items: [Item] = []
+    public var items: [Item] {
+        defaultValueItems
+    }
 
     public func makeDeclaration(withParent parent: Declaration) -> Declaration {
         let parentUsrs = parent.usrs.sorted().joined(separator: "-")
@@ -70,6 +78,7 @@ public struct Parameter: Item, Hashable {
             usrs: [usr],
             location: location
         )
+        decl.hasDefaultValue = hasDefaultValue
         decl.parent = parent
         return decl
     }
@@ -83,6 +92,18 @@ struct Variable: Item {
 struct Closure: Item {
     let params: [String]
     let items: [Item]
+}
+
+/// A statement whose pattern binds names visible only in part of it, such as the body of a `for` loop or of an
+/// `if let`. The outer items, such as the sequence or the else branch, are evaluated in the enclosing scope.
+struct BindingScope: Item {
+    let names: [String]
+    let outerItems: [Item]
+    let innerItems: [Item]
+
+    var items: [Item] {
+        outerItems + innerItems
+    }
 }
 
 struct Identifier: Item {
@@ -117,7 +138,7 @@ struct UnusedParameterParser {
     }
 
     static func parse(file: SourceFile, parseProtocols: Bool) throws -> [Function] {
-        let source = try String(contentsOf: file.path.url, encoding: .utf8)
+        let source = try String(swiftSourceAt: file.path)
         let syntax = Parser.parse(source: source)
         let locationConverter = SourceLocationConverter(fileName: file.path.string, tree: syntax)
         return parse(
@@ -178,11 +199,23 @@ struct UnusedParameterParser {
             parse(functionDecl: node, collector)
         } else if let node = node.as(InitializerDeclSyntax.self) {
             parse(initializerDecl: node, collector)
+        } else if let node = node.as(ForStmtSyntax.self) {
+            parse(forStmt: node, collector)
+        } else if let node = node.as(IfExprSyntax.self) {
+            parse(ifExpr: node, collector)
+        } else if let node = node.as(WhileStmtSyntax.self) {
+            parse(whileStmt: node, collector)
+        } else if let node = node.as(GuardStmtSyntax.self) {
+            parse(guardStmt: node, collector)
+        } else if let node = node.as(SwitchCaseSyntax.self) {
+            parse(switchCase: node, collector)
+        } else if let node = node.as(CatchClauseSyntax.self) {
+            parse(catchClause: node, collector)
         } else if let optBindingCondition = node.as(OptionalBindingConditionSyntax.self) {
             if optBindingCondition.initializer == nil,
                let pattern = optBindingCondition.pattern.as(IdentifierPatternSyntax.self),
                let parentStmt = optBindingCondition.parent?.parent?.parent,
-               parentStmt.is(IfExprSyntax.self) || parentStmt.is(GuardStmtSyntax.self)
+               parentStmt.is(IfExprSyntax.self) || parentStmt.is(GuardStmtSyntax.self) || parentStmt.is(WhileStmtSyntax.self)
             {
                 // Handle `let x {}` syntax.
                 parse(identifier: pattern.identifier)
@@ -250,19 +283,137 @@ struct UnusedParameterParser {
         return Parameter(label: label,
                          name: name,
                          metatype: metatype,
-                         location: location)
+                         hasDefaultValue: syntax.defaultValue != nil,
+                         isIsolated: isIsolated(parameter: syntax),
+                         hasAttributes: !syntax.attributes.isEmpty,
+                         location: location,
+                         defaultValueItems: parse(node: syntax.defaultValue?.value, Collector<Item>?.none).map { [$0] } ?? [])
+    }
+
+    private func isIsolated(parameter syntax: FunctionParameterSyntax) -> Bool {
+        // An isolated parameter selects or inherits the actor isolation, its body usage is irrelevant.
+        if let attributedType = syntax.type.as(AttributedTypeSyntax.self) {
+            let hasIsolatedSpecifier = attributedType.specifiers.contains {
+                guard case let .simpleTypeSpecifier(specifier) = $0 else { return false }
+
+                return specifier.specifier.tokenKind == .keyword(.isolated)
+            }
+
+            if hasIsolatedSpecifier {
+                return true
+            }
+        }
+
+        return syntax.defaultValue?.value.as(MacroExpansionExprSyntax.self)?.macroName.text == "isolation"
     }
 
     private func parse(closureExpr syntax: ClosureExprSyntax, _ collector: Collector<some Any>?) -> Closure? {
         let signature = syntax.children(viewMode: .sourceAccurate).mapFirst { $0.as(ClosureSignatureSyntax.self) }
-        let rawParams = signature?.parameterClause?.children(viewMode: .sourceAccurate).compactMap { $0.as(ClosureShorthandParameterSyntax.self) }
-        let params = rawParams?.map(\.name.text) ?? []
+        let params: [String] = switch signature?.parameterClause {
+        case let .simpleInput(shorthandParams):
+            shorthandParams.map(\.name.text)
+        case let .parameterClause(clause):
+            clause.parameters.map { ($0.secondName ?? $0.firstName).text }
+        case nil:
+            []
+        }
 
         // Parse capture list expressions (e.g., [captured = state.someProperty])
         let captureItems = signature?.capture?.items.compactMap { parse(node: $0.initializer?.value, collector) } ?? []
 
         let bodyItems = syntax.statements.compactMap { parse(node: $0.item, collector) }
         return Closure(params: params, items: captureItems + bodyItems)
+    }
+
+    private func parse(forStmt syntax: ForStmtSyntax, _ collector: Collector<some Any>?) -> Item {
+        BindingScope(
+            names: boundNames(in: syntax.pattern),
+            outerItems: parse(nodes: [syntax.pattern, syntax.sequence], collector),
+            innerItems: parse(nodes: [syntax.whereClause, syntax.body], collector)
+        )
+    }
+
+    private func parse(ifExpr syntax: IfExprSyntax, _ collector: Collector<some Any>?) -> Item {
+        // A condition may use a name bound by an earlier condition, counting every condition as a use is the safe side.
+        BindingScope(
+            names: boundNames(in: syntax.conditions),
+            outerItems: parse(nodes: [syntax.conditions, syntax.elseBody], collector),
+            innerItems: parse(nodes: [syntax.body], collector)
+        )
+    }
+
+    private func parse(whileStmt syntax: WhileStmtSyntax, _ collector: Collector<some Any>?) -> Item {
+        BindingScope(
+            names: boundNames(in: syntax.conditions),
+            outerItems: parse(nodes: [syntax.conditions], collector),
+            innerItems: parse(nodes: [syntax.body], collector)
+        )
+    }
+
+    private func parse(guardStmt syntax: GuardStmtSyntax, _ collector: Collector<some Any>?) -> Item {
+        // The names bound by a guard are visible in the statements that follow it, not in its else branch.
+        Variable(
+            names: boundNames(in: syntax.conditions),
+            items: parse(nodes: [syntax.conditions, syntax.body], collector)
+        )
+    }
+
+    private func parse(switchCase syntax: SwitchCaseSyntax, _ collector: Collector<some Any>?) -> Item {
+        guard case let .case(label) = syntax.label else {
+            return BindingScope(names: [], outerItems: [], innerItems: parse(nodes: [syntax.statements], collector))
+        }
+
+        return BindingScope(
+            names: label.caseItems.flatMap { boundNames(in: $0.pattern) },
+            outerItems: parse(nodes: label.caseItems.map(\.pattern), collector),
+            innerItems: parse(nodes: label.caseItems.map(\.whereClause) + [syntax.statements], collector)
+        )
+    }
+
+    private func parse(catchClause syntax: CatchClauseSyntax, _ collector: Collector<some Any>?) -> Item {
+        // A catch clause without a pattern implicitly binds `error`.
+        let names = syntax.catchItems.isEmpty ? ["error"] : syntax.catchItems.flatMap { boundNames(in: $0.pattern) }
+
+        return BindingScope(
+            names: names,
+            outerItems: parse(nodes: syntax.catchItems.map(\.pattern), collector),
+            innerItems: parse(nodes: syntax.catchItems.map(\.whereClause) + [syntax.body], collector)
+        )
+    }
+
+    private func parse(nodes: [(any SyntaxProtocol)?], _ collector: Collector<some Any>?) -> [Item] {
+        nodes.compactMap { parse(node: $0, collector) }
+    }
+
+    /// The names bound by the patterns of a node, closures excluded since their bindings are their own.
+    private func boundNames(in node: (any SyntaxProtocol)?) -> [String] {
+        guard let node else { return [] }
+
+        if let pattern = node.as(IdentifierPatternSyntax.self) {
+            return [pattern.identifier.identifier?.name ?? pattern.identifier.text]
+        }
+
+        if node.is(ClosureExprSyntax.self) {
+            return []
+        }
+
+        if let condition = node.as(OptionalBindingConditionSyntax.self) {
+            // A shorthand binding such as `if let x` both uses and shadows the param, its use is parsed separately.
+            return boundNames(in: condition.pattern)
+        }
+
+        if let condition = node.as(ConditionElementSyntax.self) {
+            switch condition.condition {
+            case let .optionalBinding(binding):
+                return boundNames(in: binding)
+            case let .matchingPattern(matching):
+                return boundNames(in: matching.pattern)
+            default:
+                return []
+            }
+        }
+
+        return node.children(viewMode: .sourceAccurate).flatMap { boundNames(in: $0) }
     }
 
     private func parse(variableDecl syntax: VariableDeclSyntax, _ collector: Collector<some Any>?) -> Variable {
@@ -283,13 +434,16 @@ struct UnusedParameterParser {
             }
         }
 
-        let items = bindings.flatMap {
+        // Attribute arguments, such as those of a property wrapper, are evaluated in the enclosing scope.
+        let attributeItems = syntax.attributes.compactMap { parse(node: $0, collector) }
+
+        let bindingItems = bindings.flatMap {
             let initializerItems = $0.initializer?.children(viewMode: .sourceAccurate).compactMap { parse(node: $0, collector) } ?? []
             let accessorItems = $0.accessorBlock?.children(viewMode: .sourceAccurate).compactMap { parse(node: $0, collector) } ?? []
             return initializerItems + accessorItems
         }
 
-        return Variable(names: names, items: items)
+        return Variable(names: names, items: attributeItems + bindingItems)
     }
 
     private func parse(identifier: TokenSyntax) -> Item {
@@ -318,6 +472,27 @@ struct UnusedParameterParser {
               collector)
     }
 
+    private func isProtocolMember(_ syntax: SyntaxProtocol) -> Bool {
+        // The first enclosing declaration is the function itself, the second is its container. An `#if` block is a
+        // declaration too, but not a container: a requirement declared under one still belongs to the protocol.
+        var enclosingDecls = 0
+        var node = syntax.parent
+
+        while let current = node {
+            if current.isProtocol(DeclSyntaxProtocol.self), !current.is(IfConfigDeclSyntax.self) {
+                enclosingDecls += 1
+
+                if enclosingDecls == 2 {
+                    return current.is(ProtocolDeclSyntax.self)
+                }
+            }
+
+            node = current.parent
+        }
+
+        return false
+    }
+
     private func build(
         function syntax: SyntaxProtocol,
         attributes: AttributeListSyntax?,
@@ -327,8 +502,9 @@ struct UnusedParameterParser {
         position: AbsolutePosition,
         _ collector: Collector<some Any>?
     ) -> Function? {
-        if body == nil, !parseProtocols {
-            // Function has no body, must be a protocol declaration.
+        if body == nil, !parseProtocols || !isProtocolMember(syntax) {
+            // A function without a body is a protocol requirement, or an imported symbol such as a `@_silgen_name`
+            // or `@_extern(c)` declaration. Nothing can use the parameters of an import.
             return nil
         }
 
@@ -343,7 +519,7 @@ struct UnusedParameterParser {
                 if case let .attribute(attr) = $0 {
                     return Attribute(
                         name: attr.attributeName.trimmed.description,
-                        arguments: attr.arguments?.trimmed.description
+                        isUnavailableOnAllPlatforms: isUnavailableOnAllPlatforms(attr)
                     )
                 }
 
@@ -359,6 +535,21 @@ struct UnusedParameterParser {
             genericParameters: genericParamNames,
             attributes: parsedAttributes
         )
+    }
+
+    private func isUnavailableOnAllPlatforms(_ attribute: AttributeSyntax) -> Bool {
+        guard attribute.attributeName.trimmed.description == "available",
+              case let .availability(arguments)? = attribute.arguments
+        else { return false }
+
+        let tokens = arguments.map { argument -> String? in
+            guard case let .token(token) = argument.argument else { return nil }
+
+            return token.text
+        }
+
+        // The platform is the first argument, '*' means every platform.
+        return tokens.first == "*" && tokens.contains("unavailable")
     }
 
     private func buildFullName(for function: String, with params: [Parameter]) -> String {

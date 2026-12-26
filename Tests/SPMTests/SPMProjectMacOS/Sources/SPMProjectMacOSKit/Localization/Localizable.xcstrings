@@ -11,12 +11,112 @@
         }
       }
     },
+    "mac_bom_enum_line1_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_bom_enum_line1_key"
+          }
+        }
+      }
+    },
+    "mac_bom_line1_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_bom_line1_key"
+          }
+        }
+      }
+    },
     "mac_button_key": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "mac_button_key"
+          }
+        }
+      }
+    },
+    "mac_case_default_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_case_default_key"
+          }
+        }
+      }
+    },
+    "mac_cast_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_cast_key"
+          }
+        }
+      }
+    },
+    "mac_chained_subscript_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_chained_subscript_key"
+          }
+        }
+      }
+    },
+    "mac_closure_argument_string_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_closure_argument_string_key"
+          }
+        }
+      }
+    },
+    "mac_coalesce_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_coalesce_key"
+          }
+        }
+      }
+    },
+    "mac_coalesce_string_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_coalesce_string_key"
+          }
+        }
+      }
+    },
+    "mac_conditional_string_param_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_conditional_string_param_key"
+          }
+        }
+      }
+    },
+    "mac_conditional_unlocated_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_conditional_unlocated_key"
           }
         }
       }
@@ -41,6 +141,226 @@
         }
       }
     },
+    "mac_dictionary_default_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_dictionary_default_key"
+          }
+        }
+      }
+    },
+    "mac_dictionary_remove_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_dictionary_remove_key"
+          }
+        }
+      }
+    },
+    "mac_dictionary_subscript_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_dictionary_subscript_key"
+          }
+        }
+      }
+    },
+    "mac_dot_init_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_dot_init_key"
+          }
+        }
+      }
+    },
+    "mac_dynamic.alpha": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_dynamic.alpha"
+          }
+        }
+      }
+    },
+    "mac_dynamic.beta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_dynamic.beta"
+          }
+        }
+      }
+    },
+    "mac_enum_payload_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_enum_payload_key"
+          }
+        }
+      }
+    },
+    "mac_enum_payload_string_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_enum_payload_string_key"
+          }
+        }
+      }
+    },
+    "mac_forward_scan_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_forward_scan_key"
+          }
+        }
+      }
+    },
+    "mac_generic_closure_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_generic_closure_key"
+          }
+        }
+      }
+    },
+    "mac_generic_function_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_generic_function_key"
+          }
+        }
+      }
+    },
+    "mac_generic_interpolated_key %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_generic_interpolated_key %lld"
+          }
+        }
+      }
+    },
+    "mac_generic_method_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_generic_method_key"
+          }
+        }
+      }
+    },
+    "mac_generic_multiline_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_generic_multiline_key"
+          }
+        }
+      }
+    },
+    "mac_generic_raw_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_generic_raw_key"
+          }
+        }
+      }
+    },
+    "mac_generic_string_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_generic_string_key"
+          }
+        }
+      }
+    },
+    "mac_generic_subscript_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_generic_subscript_key"
+          }
+        }
+      }
+    },
+    "mac_generic_table_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_generic_table_key"
+          }
+        }
+      }
+    },
+    "mac_interpolated_double_key %lf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_interpolated_double_key %lf"
+          }
+        }
+      }
+    },
+    "mac_interpolated_int_key %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_interpolated_int_key %lld"
+          }
+        }
+      }
+    },
+    "mac_interpolated_string_key %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_interpolated_string_key %@"
+          }
+        }
+      }
+    },
+    "mac_interpolated_unused_key %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_interpolated_unused_key %@"
+          }
+        }
+      }
+    },
     "mac_label_key": {
       "localizations": {
         "en": {
@@ -61,12 +381,42 @@
         }
       }
     },
+    "mac_labeled_subscript_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_labeled_subscript_key"
+          }
+        }
+      }
+    },
     "mac_localization_value_param_key": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "mac_localization_value_param_key"
+          }
+        }
+      }
+    },
+    "mac_localized_value_init_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_localized_value_init_key"
+          }
+        }
+      }
+    },
+    "mac_memberwise_init_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_memberwise_init_key"
           }
         }
       }
@@ -81,12 +431,52 @@
         }
       }
     },
+    "mac_plain_init_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_plain_init_key"
+          }
+        }
+      }
+    },
+    "mac_plain_literal_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_plain_literal_key"
+          }
+        }
+      }
+    },
     "mac_plain_string_param_key": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "mac_plain_string_param_key"
+          }
+        }
+      }
+    },
+    "mac_plain_subscript_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_plain_subscript_key"
+          }
+        }
+      }
+    },
+    "mac_resource_init_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_resource_init_key"
           }
         }
       }
@@ -121,12 +511,132 @@
         }
       }
     },
+    "mac_self_subscript_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_self_subscript_key"
+          }
+        }
+      }
+    },
+    "mac_skipped_closure_string_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_skipped_closure_string_key"
+          }
+        }
+      }
+    },
+    "mac_static_subscript_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_static_subscript_key"
+          }
+        }
+      }
+    },
+    "mac_string_init_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_string_init_key"
+          }
+        }
+      }
+    },
+    "mac_struct_image_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_struct_image_key"
+          }
+        }
+      }
+    },
+    "mac_struct_init_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_struct_init_key"
+          }
+        }
+      }
+    },
+    "mac_struct_trailing_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_struct_trailing_key"
+          }
+        }
+      }
+    },
+    "mac_subscript_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_subscript_key"
+          }
+        }
+      }
+    },
+    "mac_switch_first_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_switch_first_key"
+          }
+        }
+      }
+    },
+    "mac_switch_second_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_switch_second_key"
+          }
+        }
+      }
+    },
     "mac_ternary_false_key": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "mac_ternary_false_key"
+          }
+        }
+      }
+    },
+    "mac_ternary_return_count_key %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_ternary_return_count_key %lld"
+          }
+        }
+      }
+    },
+    "mac_ternary_return_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_ternary_return_key"
           }
         }
       }
@@ -161,12 +671,122 @@
         }
       }
     },
+    "mac_trailing_closure_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_trailing_closure_key"
+          }
+        }
+      }
+    },
+    "mac_trailing_closure_string_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_trailing_closure_string_key"
+          }
+        }
+      }
+    },
+    "mac_typed_array_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_typed_array_key"
+          }
+        }
+      }
+    },
+    "mac_typed_dictionary_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_typed_dictionary_key"
+          }
+        }
+      }
+    },
+    "mac_typed_tuple_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_typed_tuple_key"
+          }
+        }
+      }
+    },
+    "mac_typed_tuple_symbol_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_typed_tuple_symbol_key"
+          }
+        }
+      }
+    },
+    "mac_uncompiled_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_uncompiled_key"
+          }
+        }
+      }
+    },
+    "mac_unlocated_localized_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_unlocated_localized_key"
+          }
+        }
+      }
+    },
+    "mac_unlocated_string_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_unlocated_string_key"
+          }
+        }
+      }
+    },
+    "mac_unused_generic_subscript_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_unused_generic_subscript_key"
+          }
+        }
+      }
+    },
     "mac_unused_key": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "mac_unused_key"
+          }
+        }
+      }
+    },
+    "mac_value_init_key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mac_value_init_key"
           }
         }
       }

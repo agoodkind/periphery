@@ -4,7 +4,33 @@ GitHub automatically generates release notes for new versions in [Releases](http
 
 ## Unreleased
 
+This release includes [Outskirts](https://github.com/tiny-earth-moon/outskirts) 3.35.0, the later name of `tiny-earth-moon/periphery`. The Outskirts changelog lists each change from 3.11.0. This fork keeps the Periphery name and Bazel support.
+
+##### Breaking
+
+- Name-based retention for platform conditional code (`#if os(...)`) is off by default. Pass `--no-disable-platform-conditional-retention` to turn it on.
+- Commands that Periphery runs, such as the build and Git, do not receive standard input. A build that asks a question fails instead of waiting.
+- Build caches use new folder names. The first scan after the update builds the project again.
+- Local Swift packages outside the directory of the scanned package are not analyzed. Use `--include-local-packages` to add them.
+- A path that comes from a configuration file for results or baselines must be inside the project. Pass the path on the command line to write elsewhere.
+
+##### Enhancements
+
+- Show why a declaration is reported, used, or retained with `periphery scan --explain`.
+- Remove unused String Catalog keys and unused imports with `periphery fix`.
+- Report only results in files or lines that changed with `--changed-since` and `--changed-lines`.
+- Write SARIF, `json-v2`, and `agent` reports.
+- Find code that only tests use, unused asset catalog images and colors, unused Metal functions, redundant `open`, and missing `final`.
+- Check, print, and migrate the configuration with `periphery config`. Editors can validate the file with `periphery.schema.json`.
+- Reuse the index of an existing build with `--derived-data-path`, and check it with `--strict-index` and `--strict-index-coverage`.
+- Limit the size of the build cache with `--cache-max-size-gb`.
+- Pass Bazel queries to Bazel without a shell, and store the generated Bazel files in a private folder for each user.
+
+##### Bug Fixes
+
+- Do not send the number of lines of code in the project to `api.periphery.pro`.
 - Fix a crash on Linux after a scan finishes. Foundation could abort the process when Periphery closed the network session for its update check.
+- Fix many false positives and crashes in property wrappers, macros, protocol conformances, parameters, and deeply nested code.
 
 ## 3.9.3-agoodkind.1 (2026-10-29)
 

@@ -1,0 +1,224 @@
+{
+  "results" : [
+    {
+      "accessibility" : "internal",
+      "asset" : {
+        "name" : "AccentColor",
+        "paths" : [
+          "App/Assets.xcassets/AccentColor.colorset"
+        ]
+      },
+      "attributes" : [
+
+      ],
+      "fixable" : false,
+      "id" : "p2_ss2crh4v5mezzeqyr65n4ut5vjrbs4sc",
+      "kind" : "var.static",
+      "location" : {
+        "column" : 16,
+        "file" : "../DerivedSources/GeneratedAssetSymbols.swift",
+        "line" : 3
+      },
+      "message" : "Unused asset catalog color 'AccentColor' (App/Assets.xcassets/AccentColor.colorset)",
+      "modifiers" : [
+
+      ],
+      "modules" : [
+        "App"
+      ],
+      "name" : "accent",
+      "related" : [
+
+      ],
+      "rule" : "unused-asset-color",
+      "usrs" : [
+        "s:accent"
+      ]
+    },
+    {
+      "accessibility" : "internal",
+      "attributes" : [
+
+      ],
+      "fixable" : false,
+      "id" : "p2_54w7bulktspkxfvld3hcfkc7eo2nxueo",
+      "kind" : "protocol",
+      "location" : {
+        "column" : 10,
+        "file" : "Sources/Demo/Marker.swift",
+        "line" : 1
+      },
+      "message" : "Redundant protocol 'Marker' (never used as an existential type)",
+      "modifiers" : [
+
+      ],
+      "modules" : [
+        "Demo"
+      ],
+      "name" : "Marker",
+      "related" : [
+        {
+          "kind" : "struct",
+          "location" : {
+            "column" : 8,
+            "file" : "Sources/Demo/Extras.swift",
+            "line" : 2
+          },
+          "message" : "Redundant protocol conformance 'Marker' (replace with 'Base')",
+          "name" : "F",
+          "usr" : "s:4Demo1FV"
+        },
+        {
+          "kind" : "struct",
+          "location" : {
+            "column" : 8,
+            "file" : "Sources/Demo/Extras.swift",
+            "line" : 4
+          },
+          "message" : "Redundant protocol conformance 'Marker' (replace with 'Base')",
+          "name" : "G",
+          "usr" : "s:4Demo1GV"
+        },
+        {
+          "kind" : "struct",
+          "location" : {
+            "column" : 8,
+            "file" : "Sources/Demo/main.swift",
+            "line" : 6
+          },
+          "message" : "Redundant protocol conformance 'Marker' (replace with 'Base')",
+          "name" : "A",
+          "usr" : "s:4Demo1AV"
+        },
+        {
+          "kind" : "struct",
+          "location" : {
+            "column" : 8,
+            "file" : "Sources/Demo/main.swift",
+            "line" : 7
+          },
+          "message" : "Redundant protocol conformance 'Marker' (replace with 'Base')",
+          "name" : "B",
+          "usr" : "s:4Demo1BV"
+        },
+        {
+          "kind" : "struct",
+          "location" : {
+            "column" : 8,
+            "file" : "Sources/Demo/main.swift",
+            "line" : 8
+          },
+          "message" : "Redundant protocol conformance 'Marker' (replace with 'Base')",
+          "name" : "C",
+          "usr" : "s:4Demo1CV"
+        },
+        {
+          "kind" : "struct",
+          "location" : {
+            "column" : 8,
+            "file" : "Sources/Demo/main.swift",
+            "line" : 9
+          },
+          "message" : "Redundant protocol conformance 'Marker' (replace with 'Base')",
+          "name" : "D",
+          "usr" : "s:4Demo1DV"
+        },
+        {
+          "kind" : "struct",
+          "location" : {
+            "column" : 8,
+            "file" : "Sources/Demo/main.swift",
+            "line" : 10
+          },
+          "message" : "Redundant protocol conformance 'Marker' (replace with 'Base')",
+          "name" : "E",
+          "usr" : "s:4Demo1EV"
+        },
+        {
+          "kind" : "struct",
+          "location" : {
+            "column" : 8,
+            "file" : "Sources/Demo/main.swift",
+            "line" : 13
+          },
+          "message" : "Redundant protocol conformance 'Marker' (replace with 'Base')",
+          "name" : "H",
+          "usr" : "s:4Demo1HV"
+        }
+      ],
+      "rule" : "redundant-protocol",
+      "usrs" : [
+        "s:4Demo6MarkerP"
+      ]
+    },
+    {
+      "accessibility" : "public",
+      "attributes" : [
+
+      ],
+      "fixable" : false,
+      "id" : "p2_o3vwwwzoyx4ixn23sec76aq3edliicyv",
+      "kind" : "function.free",
+      "location" : {
+        "column" : 13,
+        "file" : "Sources/Lib/Helper.swift",
+        "line" : 5
+      },
+      "message" : "Redundant public accessibility for function 'helper()' (not used outside of Alpha, Zeta)",
+      "modifiers" : [
+
+      ],
+      "modules" : [
+        "Lib"
+      ],
+      "name" : "helper()",
+      "related" : [
+
+      ],
+      "rule" : "redundant-public",
+      "usrs" : [
+        "s:3Lib6helperyyF"
+      ]
+    },
+    {
+      "accessibility" : "internal",
+      "attributes" : [
+        "MainActor",
+        "available(iOS 18, *)",
+        "available(macOS 15, *)"
+      ],
+      "fixable" : false,
+      "id" : "p2_23ujfuotm6z5eyq2tl4mfgzmjny3molz",
+      "kind" : "class",
+      "location" : {
+        "column" : 14,
+        "file" : "Sources/Lib/Widget.swift",
+        "line" : 3
+      },
+      "message" : "Unused class 'Widget'",
+      "modifiers" : [
+        "final",
+        "public"
+      ],
+      "modules" : [
+        "Lib"
+      ],
+      "name" : "Widget",
+      "related" : [
+
+      ],
+      "rule" : "unused",
+      "usrs" : [
+        "s:3Lib6WidgetC"
+      ]
+    }
+  ],
+  "run" : {
+    "projectRoot" : "/Project",
+    "tool" : {
+      "name" : "periphery",
+      "version" : "0.0.0"
+    }
+  },
+  "version" : 2
+}

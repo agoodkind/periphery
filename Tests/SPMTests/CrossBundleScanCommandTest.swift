@@ -34,9 +34,9 @@
             let appOutput = try run(URL(fileURLWithPath: "/usr/bin/env"), ["swift", "run", "App"], in: project)
             XCTAssertTrue(appOutput.contains("Dynamic value"), appOutput)
             let output = try scan(project)
-            XCTAssertTrue(output.contains("Periphery cannot report unused String Catalog keys."), output)
+            XCTAssertTrue(output.contains("retains every String Catalog key"), output)
             let quietOutput = try scan(project, quiet: true)
-            XCTAssertTrue(quietOutput.contains("Periphery cannot report unused String Catalog keys."), quietOutput)
+            XCTAssertTrue(quietOutput.contains("retains every String Catalog key"), quietOutput)
             for key in ["dynamic.used", "owner.unused", "other.unused", "main.unused", "local.used", "local.unused"] {
                 XCTAssertFalse(output.contains("Unused localized string '\(key)'"), output)
                 XCTAssertFalse(quietOutput.contains("Unused localized string '\(key)'"), quietOutput)

@@ -1,0 +1,74 @@
+[
+  {
+    "categories" : [
+      "Bug Risk"
+    ],
+    "check_name" : "unused",
+    "description" : "Unused class 'Widget'",
+    "fingerprint" : "063c2693e0ad329d5a02c7fc2d4eb36d0b7433ba3e6c2e840c2ae0bffffcd989",
+    "id" : "p2_23ujfuotm6z5eyq2tl4mfgzmjny3molz",
+    "location" : {
+      "lines" : {
+        "begin" : 3,
+        "end" : 3
+      },
+      "path" : "Project/Sources/Lib/Widget.swift"
+    },
+    "severity" : "major",
+    "type" : "issue"
+  },
+  {
+    "categories" : [
+      "Bug Risk"
+    ],
+    "check_name" : "redundantProtocol",
+    "description" : "Redundant protocol 'Marker' (never used as an existential type), Redundant protocol conformance 'Marker' (replace with 'Base'), Redundant protocol conformance 'Marker' (replace with 'Base'), Redundant protocol conformance 'Marker' (replace with 'Base'), Redundant protocol conformance 'Marker' (replace with 'Base'), Redundant protocol conformance 'Marker' (replace with 'Base'), Redundant protocol conformance 'Marker' (replace with 'Base'), Redundant protocol conformance 'Marker' (replace with 'Base'), Redundant protocol conformance 'Marker' (replace with 'Base')",
+    "fingerprint" : "faa24b26a09dd2f6093102cfdde41a4feb896971c7fcd72dda5445456fb57d5d",
+    "id" : "p2_54w7bulktspkxfvld3hcfkc7eo2nxueo",
+    "location" : {
+      "lines" : {
+        "begin" : 1,
+        "end" : 1
+      },
+      "path" : "Project/Sources/Demo/Marker.swift"
+    },
+    "severity" : "major",
+    "type" : "issue"
+  },
+  {
+    "categories" : [
+      "Bug Risk"
+    ],
+    "check_name" : "redundantPublicAccessibility",
+    "description" : "Redundant public accessibility for function 'helper()' (not used outside of Alpha, Zeta)",
+    "fingerprint" : "378ec8505118088a398c7f85f67792d870f9e5ac9b25669c1f2b466fbd96631c",
+    "id" : "p2_o3vwwwzoyx4ixn23sec76aq3edliicyv",
+    "location" : {
+      "lines" : {
+        "begin" : 5,
+        "end" : 5
+      },
+      "path" : "Project/Sources/Lib/Helper.swift"
+    },
+    "severity" : "major",
+    "type" : "issue"
+  },
+  {
+    "categories" : [
+      "Bug Risk"
+    ],
+    "check_name" : "unusedAssetCatalogColor",
+    "description" : "Unused asset catalog color 'AccentColor' (Project/App/Assets.xcassets/AccentColor.colorset)",
+    "fingerprint" : "51d95641399e12a553d6a3a0385c925a1c55aa14abb38980228afb9fb5a3ad7e",
+    "id" : "p2_ss2crh4v5mezzeqyr65n4ut5vjrbs4sc",
+    "location" : {
+      "lines" : {
+        "begin" : 3,
+        "end" : 3
+      },
+      "path" : "DerivedSources/GeneratedAssetSymbols.swift"
+    },
+    "severity" : "major",
+    "type" : "issue"
+  }
+]

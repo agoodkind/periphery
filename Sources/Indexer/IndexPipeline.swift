@@ -1,12 +1,14 @@
 import Configuration
 import Foundation
-import IndexStore
 import Logger
 import Shared
 import SourceGraph
-import SyntaxAnalysis
+import SystemPackage
 
 public struct IndexPipeline {
+    /// The global accent color of Xcode's app templates, assumed when no build setting names it.
+    static let defaultGlobalAccentColorName = "AccentColor"
+
     private let plan: IndexPlan
     private let graph: SourceGraphMutex
     private let logger: ContextualLogger
@@ -21,38 +23,44 @@ public struct IndexPipeline {
         self.swiftVersion = swiftVersion
     }
 
-    public func perform() throws -> Int {
-        graph.withLock { $0.addNonMainBundleCatalogs(plan.nonMainBundleCatalogs) }
-        let generatedFiles = plan.sourceFiles.filter { file, _ in
-            SourceFileCollector.isGeneratedStringSymbols(file.path)
-        }
-        let sourceFiles = plan.sourceFiles.filter { generatedFiles[$0.key] == nil }
-        let generatedSymbols = try generatedSymbolsByUsr(generatedFiles)
-        let generatedKeys = generatedSymbols.keys
-        logger.debug("Read \(generatedKeys.count) generated localization symbols from \(generatedFiles.count) files")
-        let scannedLOC = try SwiftIndexer(
-            sourceFiles: sourceFiles,
-            graph: graph,
-            logger: logger,
-            configuration: configuration,
-            swiftVersion: swiftVersion,
-            generatedStringSymbolUsrs: Set(generatedKeys.keys),
-            generatedStringSymbolModules: generatedSymbols.modules
-        ).perform()
+    public func perform() throws {
+        let gaps = try IndexCoverage(plan: plan, logger: logger, configuration: configuration).verify()
 
-        graph.withLock { graph in
-            for (usr, keys) in generatedKeys where !graph.references(to: usr).isEmpty {
-                graph.addUsedLocalizedStringKeys(keys)
+        if !configuration.explain.isEmpty {
+            graph.withLock { graph in
+                gaps.forEach { graph.addUnindexedSourceFiles($0.files, module: $0.target) }
             }
         }
 
-        if !plan.xcStringsPaths.isEmpty, graph.withLock({ $0.unresolvedLocalizedStringKeyPrefixes.contains("") }) {
-            logger.warnAlways("A dynamic localized string lookup has an unknown bundle and lacks a literal prefix. Periphery cannot report unused String Catalog keys. Run with --verbose to locate the lookup.")
+        if !configuration.disableUnusedImportAnalysis, !plan.indexExcludedModules.isEmpty {
+            graph.withLock { $0.addIndexExcludedModules(plan.indexExcludedModules) }
+        }
+
+        if configuration.reportTestOnly, !plan.modulesWithIndexedConsumers.isEmpty {
+            graph.withLock { $0.addModulesWithIndexedConsumers(plan.modulesWithIndexedConsumers) }
+        }
+        if configuration.reportTestOnly, !plan.unreportedModules.isEmpty {
+            graph.withLock { $0.addUnreportedModules(plan.unreportedModules) }
+        }
+
+        // Generated String Catalog symbols are mapped to their keys rather than indexed as source.
+        let generatedStringSymbolFiles = plan.sourceFiles.filter { configuration.isAnalyzedGeneratedStringSymbolsFile($0.key.path) }
+        try SwiftIndexer(
+            sourceFiles: plan.sourceFiles.filter { generatedStringSymbolFiles[$0.key] == nil },
+            graph: graph,
+            logger: logger,
+            configuration: configuration,
+            swiftVersion: swiftVersion
+        ).perform()
+
+        if configuration.enableUnusedSystemImports, !configuration.disableUnusedImportAnalysis {
+            try SystemModuleIndexer(indexStorePaths: plan.indexStorePaths, graph: graph, logger: logger).perform()
         }
 
         if !plan.plistPaths.isEmpty {
-            try InfoPlistIndexer(
-                infoPlistFiles: plan.plistPaths,
+            try ResourceIndexer(
+                files: plan.plistPaths,
+                strategy: InfoPlistIndexing(configuration: configuration),
                 graph: graph,
                 logger: logger,
                 configuration: configuration
@@ -60,8 +68,9 @@ public struct IndexPipeline {
         }
 
         if !plan.xibPaths.isEmpty {
-            try XibIndexer(
-                xibFiles: plan.xibPaths,
+            try ResourceIndexer(
+                files: plan.xibPaths,
+                strategy: XibIndexing(configuration: configuration),
                 graph: graph,
                 logger: logger,
                 configuration: configuration
@@ -69,8 +78,9 @@ public struct IndexPipeline {
         }
 
         if !plan.xcDataModelPaths.isEmpty {
-            try XCDataModelIndexer(
+            try ResourceIndexer(
                 files: plan.xcDataModelPaths,
+                strategy: XCDataModelIndexing(),
                 graph: graph,
                 logger: logger,
                 configuration: configuration
@@ -78,8 +88,9 @@ public struct IndexPipeline {
         }
 
         if !plan.xcMappingModelPaths.isEmpty {
-            try XCMappingModelIndexer(
+            try ResourceIndexer(
                 files: plan.xcMappingModelPaths,
+                strategy: XCMappingModelIndexing(),
                 graph: graph,
                 logger: logger,
                 configuration: configuration
@@ -87,62 +98,30 @@ public struct IndexPipeline {
         }
 
         if !plan.xcStringsPaths.isEmpty, !configuration.disableUnusedLocalizedStringAnalysis {
+            graph.withLock { $0.addNonMainBundleCatalogs(plan.nonMainBundleCatalogs) }
+            try GeneratedStringSymbolsIndexer(files: generatedStringSymbolFiles, graph: graph, logger: logger, configuration: configuration).perform()
             try XCStringsIndexer(
-                modulesByFile: plan.xcStringsPaths,
+                files: plan.xcStringsPaths,
+                modulesByFile: plan.xcStringsModules,
+                testModules: plan.sourceFiles.keys.filter(\.isTestFile).reduce(into: Set<String>()) { $0.formUnion($1.modules) },
+                interfaceBuilderFiles: plan.xibPaths,
                 graph: graph,
                 logger: logger,
                 configuration: configuration
             ).perform()
         }
 
-        let missingOwnership = graph.withLock { graph in
-            graph.hasUnresolvedLocalizedSymbol && !graph.declarations(ofKind: .localizedString).isEmpty
+        if configuration.detectUnusedMetalFunctions {
+            let projectRoot = configuration.projectRoot
+            let root = projectRoot.isEmpty ? FilePath.current : projectRoot.makeAbsolute()
+            try MetalFunctionIndexer(root: root, buildDirectories: plan.buildDirectories, graph: graph, logger: logger, configuration: configuration).perform()
         }
-        if missingOwnership {
-            logger.warnAlways("Periphery cannot identify the catalog for a referenced localized string symbol. It retained all catalog keys. Include the symbol's source in the scan.")
+
+        if configuration.detectsUnusedAssetCatalogSymbols {
+            let accentColorNames = plan.globalAccentColorNames.flatMap { $0.isEmpty ? nil : $0 } ?? [Self.defaultGlobalAccentColorName]
+            graph.withLock { $0.addAssetCatalogNameReferences(accentColorNames) }
         }
 
         graph.withLock { $0.indexingComplete() }
-        return scannedLOC
-    }
-
-    private struct GeneratedSymbols {
-        private(set) var keys: [String: Set<String>] = [:]
-        private(set) var modules: [String: Set<String>] = [:]
-
-        mutating func add(usr: String, key: String?, module: String) {
-            if let key {
-                keys[usr, default: []].insert(key)
-            }
-            if !module.isEmpty {
-                modules[usr, default: []].insert(module)
-            }
-        }
-    }
-
-    private func generatedSymbolsByUsr(_ files: [SourceFile: [IndexUnit]]) throws -> GeneratedSymbols {
-        var symbols = GeneratedSymbols()
-        for (file, units) in files {
-            let keysByLine: [Int: String]
-            if file.path.exists {
-                let source = try String(contentsOfFile: file.path.string, encoding: .utf8)
-                keysByLine = GeneratedStringSymbols.keys(in: source)
-            } else {
-                keysByLine = [:]
-            }
-            for unit in units {
-                guard let recordName = unit.unit.recordName else { continue }
-
-                let record = try RecordReader(indexStore: unit.store, recordName: recordName)
-                record.forEach(occurrence: { occurrence in
-                    guard occurrence.roles.contains(.definition),
-                          [.staticProperty, .staticMethod].contains(occurrence.symbol.kind)
-                    else { return }
-
-                    symbols.add(usr: occurrence.symbol.usr, key: keysByLine[occurrence.location.line], module: unit.unit.moduleName)
-                })
-            }
-        }
-        return symbols
     }
 }

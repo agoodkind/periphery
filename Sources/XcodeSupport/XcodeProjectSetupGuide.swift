@@ -14,12 +14,12 @@ public final class XcodeProjectSetupGuide: SetupGuideHelpers, SetupGuide {
     public convenience init?(configuration: Configuration, shell: Shell, logger: Logger) {
         let excludedDirectories = Self.bazelConvenienceSymlinks()
         let workspacePaths = FilePath
-            .glob("**/*.xcworkspace", excludingDirectoryPaths: excludedDirectories)
+            .glob("**/*.xcworkspace", excludingDirectoryPaths: excludedDirectories, onUnreadableDirectory: logger.warnUnreadableDirectory)
             .filter {
                 // Swift Package Manager generates a xcworkspace inside the xcodeproj that isn't useful.
                 !$0.string.contains(".xcodeproj/")
             }
-        let projectPaths = FilePath.glob("**/*.xcodeproj", excludingDirectoryPaths: excludedDirectories)
+        let projectPaths = FilePath.glob("**/*.xcodeproj", excludingDirectoryPaths: excludedDirectories, onUnreadableDirectory: logger.warnUnreadableDirectory)
 
         if workspacePaths.isEmpty, projectPaths.isEmpty {
             return nil
@@ -58,7 +58,7 @@ public final class XcodeProjectSetupGuide: SetupGuideHelpers, SetupGuide {
 
         var project: XcodeProjectlike?
 
-        if let workspacePath = identifyWorkspace() {
+        if let workspacePath = try identifyWorkspace() {
             project = try XcodeWorkspace(
                 path: workspacePath,
                 xcodebuild: xcodebuild,
@@ -66,7 +66,7 @@ public final class XcodeProjectSetupGuide: SetupGuideHelpers, SetupGuide {
                 logger: logger,
                 shell: shell
             )
-        } else if let projectPath = identifyProject() {
+        } else if let projectPath = try identifyProject() {
             var loadedProjectPaths: Set<FilePath> = []
             project = try XcodeProject(
                 path: projectPath,
@@ -86,19 +86,23 @@ public final class XcodeProjectSetupGuide: SetupGuideHelpers, SetupGuide {
             project
         ).map(\.self).sorted()
 
+        guard !schemes.isEmpty else {
+            throw PeripheryError.guidedSetupError(message: "Found no schemes in '\(project.path.relativeTo(.current))', share or create a scheme in Xcode, then run the guided setup again")
+        }
+
         print(logger.colorize("\nSelect the schemes to build:", .bold))
-        print("Periphery will scan all files built by your chosen schemes.")
-        configuration.schemes = select(multiple: schemes).selectedValues
+        print("periphery will scan all files built by your chosen schemes.")
+        configuration.schemes = try select(multiple: schemes).selectedValues
 
         print(logger.colorize("\nDoes this project contain Objective-C code?", .bold))
-        let containsObjC = selectBoolean()
+        let containsObjC = try selectBoolean()
 
         if containsObjC {
-            print(logger.colorize("\nPeriphery cannot scan Objective-C code and, as a result, cannot detect Swift types referenced by Objective-C code.", .bold))
+            print(logger.colorize("\nperiphery cannot scan Objective-C code and, as a result, cannot detect Swift types referenced by Objective-C code.", .bold))
             print("To avoid false positives, you have a few options:")
             let retainObjcAccessibleOption = logger.colorize("Assume all types accessible from Objective-C are in use:", .bold) + " This includes public NSObject instances (and their subclasses), as well as any types explicitly annotated with @objc. This approach will eliminate false positives but may also result in a lot of missed unused code."
             let retainObjcAnnotationOption = logger.colorize("Assume only types annotated with @objc are in use:", .bold) + " This option may lead to false positives, but they can be easily corrected by adding the necessary @objc annotations."
-            let objcChoice = select(single: [
+            let objcChoice = try select(single: [
                 retainObjcAccessibleOption,
                 retainObjcAnnotationOption,
                 logger.colorize("Do nothing:", .bold) + " Do not assume any Swift types are used in Objective-C code.",
@@ -118,10 +122,10 @@ public final class XcodeProjectSetupGuide: SetupGuideHelpers, SetupGuide {
         var options: [String] = []
 
         if let project = configuration.project {
-            options.append("--project \"\(project.string.withEscapedQuotes)\"")
+            options.append("--project \(project.string.shellQuotedArgument)")
         }
 
-        options.append("--schemes " + configuration.schemes.map { "\"\($0.withEscapedQuotes)\"" }.joined(separator: ","))
+        options.append("--schemes " + configuration.schemes.map(\.shellQuotedArgument).joined(separator: ","))
 
         if configuration.retainObjcAccessible {
             options.append("--retain-objc-accessible")
@@ -136,6 +140,7 @@ public final class XcodeProjectSetupGuide: SetupGuideHelpers, SetupGuide {
 
     // MARK: - Private
 
+    /// The links that Bazel creates in the workspace. They contain build outputs, not projects of the user.
     private static func bazelConvenienceSymlinks() -> Set<FilePath> {
         let root = FilePath.current.lexicallyNormalized()
         guard root.appending("MODULE.bazel").exists || root.appending("WORKSPACE").exists else { return [] }
@@ -174,13 +179,17 @@ public final class XcodeProjectSetupGuide: SetupGuideHelpers, SetupGuide {
             .filter { !podSchemes.contains($0) }
     }
 
-    private func identifyWorkspace() -> FilePath? {
+    /// The menu of workspace or project paths, relative to the current directory and sorted to be stable.
+    static func menuOptions(_ paths: Set<FilePath>) -> [String] {
+        paths.map { $0.relativeTo(.current).string }.sorted()
+    }
+
+    private func identifyWorkspace() throws -> FilePath? {
         var workspacePath: FilePath?
 
         if workspacePaths.count > 1 {
             print(logger.colorize("Found multiple workspaces, please select the one that defines the schemes for building your project:", .bold))
-            let workspaces = workspacePaths.map { $0.relativeTo(.current).string }
-            let workspace = select(single: workspaces)
+            let workspace = try select(single: Self.menuOptions(workspacePaths))
             workspacePath = FilePath.makeAbsolute(workspace)
             print("")
         } else {
@@ -195,13 +204,12 @@ public final class XcodeProjectSetupGuide: SetupGuideHelpers, SetupGuide {
         return nil
     }
 
-    private func identifyProject() -> FilePath? {
+    private func identifyProject() throws -> FilePath? {
         var projectPath: FilePath?
 
         if projectPaths.count > 1 {
             print(logger.colorize("Found multiple projects, please select the one that defines the schemes for building your project:", .bold))
-            let projects = projectPaths.map { $0.relativeTo(.current).string }.sorted()
-            let project = select(single: projects)
+            let project = try select(single: Self.menuOptions(projectPaths))
             projectPath = FilePath.makeAbsolute(project)
             print("")
         } else {

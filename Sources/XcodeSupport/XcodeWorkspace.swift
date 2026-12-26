@@ -15,6 +15,8 @@ public final class XcodeWorkspace: XcodeProjectlike {
     private let xcworkspace: XCWorkspace
 
     public private(set) var targets: Set<XcodeTarget> = []
+    /// The directories of the local Swift packages of the projects of the workspace.
+    public private(set) var localPackagePaths: Set<FilePath> = []
 
     public required init(path: FilePath, xcodebuild: Xcodebuild, configuration: Configuration, logger: Logger, shell: Shell) throws {
         logger.contextualized(with: "xcode:workspace").debug("Loading \(path)")
@@ -27,18 +29,23 @@ public final class XcodeWorkspace: XcodeProjectlike {
         do {
             xcworkspace = try XCWorkspace(pathString: self.path.string)
         } catch {
+            guard self.path.exists else {
+                throw PeripheryError.projectNotFound(path: self.path.string)
+            }
+
             throw PeripheryError.underlyingError(error)
         }
 
         let projectPaths = collectProjectPaths(in: xcworkspace.data.children)
         var loadedProjectPaths: Set<FilePath> = []
         let projects = try projectPaths.compactMapSet {
-            try XcodeProject(path: sourceRoot.pushing($0), loadedProjectPaths: &loadedProjectPaths, referencedBy: self.path, shell: shell, logger: logger)
+            try XcodeProject(path: sourceRoot.pushing($0), loadedProjectPaths: &loadedProjectPaths, referencedBy: self.path, xcodebuild: xcodebuild, shell: shell, logger: logger)
         }
 
         targets = projects.reduce(into: .init()) { result, project in
             result.formUnion(project.targets)
         }
+        localPackagePaths = projects.flatMapSet(\.localPackagePaths)
     }
 
     public func schemes(additionalArguments: [String]) throws -> Set<String> {
@@ -62,6 +69,8 @@ public final class XcodeWorkspace: XcodeProjectlike {
                 }
             case let .group(group):
                 paths += collectProjectPaths(in: group.children, groups: groups + [group])
+            default:
+                break
             }
         }
 

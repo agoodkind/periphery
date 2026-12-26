@@ -115,7 +115,7 @@ func verifyModelFiles(fixture: URL, temporary: URL) throws {
     ] {
         let missingPath = temporary.appendingPathComponent(path).path
         let config: [String: [String]] = [
-            "indexstores": [], "plists": [], "xibs": [],
+            "indexstores": ["unread.indexstore"], "plists": [], "xibs": [],
             "xcdatamodels": kind == "xcdatamodels" ? [missingPath] : [],
             "xcmappingmodels": kind == "xcmappingmodels" ? [missingPath] : [],
             "test_targets": [],
@@ -133,7 +133,7 @@ func verifyModelFiles(fixture: URL, temporary: URL) throws {
             log: log
         )
         let output = try String(contentsOf: log, encoding: .utf8)
-        guard status == 1, output.contains("Could not read or parse Core Data"), output.contains(missingPath) else {
+        guard status == 1, output.contains("'\(kind)' lists '\(missingPath)', which does not exist") else {
             throw VerificationError.failed("The scan must report the missing model file \(missingPath). Log: \(log.path)")
         }
     }
@@ -180,6 +180,18 @@ func verifyModelFiles(fixture: URL, temporary: URL) throws {
         }
     }
     report("The scan retained references from uppercase model directories and files.")
+}
+
+func removeCatalogKey(_ key: String, from catalog: URL) throws {
+    guard var contents = try JSONSerialization.jsonObject(with: Data(contentsOf: catalog)) as? [String: Any],
+          var strings = contents["strings"] as? [String: Any],
+          strings.removeValue(forKey: key) != nil
+    else {
+        throw VerificationError.failed("\(catalog.path) must contain the key \(key)")
+    }
+
+    contents["strings"] = strings
+    try JSONSerialization.data(withJSONObject: contents).write(to: catalog)
 }
 
 func verify(_ fixtureSpec: Fixture, repository: URL, cache: URL) throws {
@@ -288,6 +300,9 @@ func verify(_ fixtureSpec: Fixture, repository: URL, cache: URL) throws {
         for path in fixtureSpec.unusedFiles {
             try manager.removeItem(at: fixture.appendingPathComponent(path))
         }
+        if let catalog = fixtureSpec.catalog {
+            try removeCatalogKey("app.unused", from: fixture.appendingPathComponent(catalog))
+        }
         let cleanResults = temporary.appendingPathComponent("clean.json")
         report("Scanning the fixture after removing its unused declaration.")
         let cleanStatus = try scan(in: fixture, results: cleanResults, log: cleanLog, query: fixtureSpec.bazelQuery)
@@ -319,7 +334,7 @@ func verify(_ fixtureSpec: Fixture, repository: URL, cache: URL) throws {
             let catalogResults = temporary.appendingPathComponent("catalog.json")
             let catalogStatus = try scan(in: fixture, results: catalogResults, log: catalogLog, query: fixtureSpec.bazelQuery)
             let catalogOutput = try String(contentsOf: catalogLog, encoding: .utf8)
-            guard catalogStatus != 0, catalogOutput.contains("Failed to read String Catalog") else {
+            guard catalogStatus != 0, catalogOutput.contains("Could not read or parse String Catalog") else {
                 throw VerificationError.failed("The scan must report the invalid String Catalog. Log: \(catalogLog.path)")
             }
 
@@ -364,12 +379,12 @@ do {
             source: repository.appendingPathComponent("Tests/BazelAppleTests/Fixture"),
             files: ["MODULE.bazel", "BUILD.bazel", "Sources", "Private", "IOS", "TVOS", "WatchOS", "VisionOS", "EmbeddedFramework", "EmbeddedService", "Info.plist", "Info-iOS.plist", "Localizable.xcstrings", "First.xib", "Second.xib", "First.storyboard", "Second.storyboard"],
             unusedFiles: ["Sources/Unused.swift", "Private/Unused.swift", "IOS/Unused.swift", "TVOS/Unused.swift", "WatchOS/Unused.swift", "VisionOS/Unused.swift", "EmbeddedFramework/Unused.swift", "EmbeddedService/Unused.swift"],
-            expectedNames: ["unusedEmbeddedFrameworkControl()", "unusedEmbeddedServiceControl()", "unusedGreeting()", "unusedIOSGreeting()", "unusedPrivateGreeting()", "unusedTVOSControl()", "unusedVisionOSControl()", "unusedWatchOSControl()"],
+            expectedNames: ["app.unused", "unusedEmbeddedFrameworkControl()", "unusedEmbeddedServiceControl()", "unusedGreeting()", "unusedIOSGreeting()", "unusedPrivateGreeting()", "unusedTVOSControl()", "unusedVisionOSControl()", "unusedWatchOSControl()"],
             catalog: "Localizable.xcstrings",
             bazelQuery: nil,
             setupTag: nil,
             targetedQuery: "//:app",
-            targetedNames: ["unusedEmbeddedFrameworkControl()", "unusedEmbeddedServiceControl()", "unusedGreeting()", "unusedPrivateGreeting()"],
+            targetedNames: ["app.unused", "unusedEmbeddedFrameworkControl()", "unusedEmbeddedServiceControl()", "unusedGreeting()", "unusedPrivateGreeting()"],
             testMissingModelFiles: false
         ),
         Fixture(

@@ -2,10 +2,10 @@ import Configuration
 import Foundation
 import Shared
 
-final class AncestralReferenceEliminator: SourceGraphMutator {
+final class AncestralReferenceEliminator: GraphOnlyMutator {
     private let graph: SourceGraph
 
-    required init(graph: SourceGraph, configuration _: Configuration, swiftVersion _: SwiftVersion) {
+    init(graph: SourceGraph) {
         self.graph = graph
     }
 
@@ -29,10 +29,8 @@ final class AncestralReferenceEliminator: SourceGraphMutator {
     private func eliminateAncestralReferences(in references: Set<Reference>, stack: Set<String>) {
         for reference in references {
             if stack.contains(reference.usr) {
-                graph.remove(reference)
+                graph.remove(reference, discardedBy: Self.self, detail: "self-reference, written inside the declaration it refers to")
             }
-
-            eliminateAncestralReferences(in: reference.references, stack: stack)
         }
     }
 }

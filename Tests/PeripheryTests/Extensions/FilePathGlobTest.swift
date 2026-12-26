@@ -1,3 +1,4 @@
+import Synchronization
 import SystemPackage
 import XCTest
 
@@ -32,28 +33,77 @@ final class FilePathGlobTest: XCTestCase {
         try fileManager.removeItem(atPath: baseDir)
     }
 
+    func testSymlinkCycle_terminatesAndListsOnce() throws {
+        let root = "\(baseDir)/cycle"
+        try fileManager.createDirectory(atPath: "\(root)/sub", withIntermediateDirectories: true)
+        fileManager.createFile(atPath: "\(root)/sub/file.ext", contents: nil)
+        try fileManager.createSymbolicLink(atPath: "\(root)/sub/self", withDestinationPath: ".")
+        try fileManager.createSymbolicLink(atPath: "\(root)/sub/again", withDestinationPath: "..")
+
+        let pattern = "\(root)/**/*.ext"
+        let result = Mutex<[FilePath]?>(nil)
+        let finished = expectation(description: "glob finished")
+        Thread.detachNewThread {
+            result.withLock { $0 = FilePath.glob(pattern, onUnreadableDirectory: Self.failOnUnreadableDirectory).sorted() }
+            finished.fulfill()
+        }
+        wait(for: [finished], timeout: 10)
+
+        XCTAssertPathsEqual(result.withLock { $0 } ?? [], ["\(root)/sub/file.ext"])
+    }
+
+    func testUnreadableDirectory_isReported() throws {
+        try XCTSkipIf(geteuid() == 0, "Directory permissions do not apply to root")
+        let locked = "\(baseDir)/locked"
+        try fileManager.createDirectory(atPath: "\(locked)/sub", withIntermediateDirectories: true)
+        fileManager.createFile(atPath: "\(locked)/sub/hidden.ext", contents: nil)
+        try fileManager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
+        defer { try? fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
+
+        var reported: [FilePath] = []
+        let result = FilePath.glob("\(baseDir)/locked/**/*.ext") { path, _ in reported.append(path) }
+
+        XCTAssertEqual(reported, [FilePath(locked)])
+        XCTAssertTrue(result.isEmpty)
+    }
+
+    func testGlobstar_underDirectoryWithGlobMetacharacters_listsItsFiles() throws {
+        let root = "\(baseDir)/x[1]/y{a}/z*"
+        try fileManager.createDirectory(atPath: "\(root)/sub", withIntermediateDirectories: true)
+        fileManager.createFile(atPath: "\(root)/top.ext", contents: nil)
+        fileManager.createFile(atPath: "\(root)/sub/nested.ext", contents: nil)
+
+        let paths = FilePath.glob("\(root)/**/*.ext", onUnreadableDirectory: Self.failOnUnreadableDirectory).sorted()
+
+        XCTAssertPathsEqual(paths, ["\(root)/sub/nested.ext", "\(root)/top.ext"])
+    }
+
+    private static func failOnUnreadableDirectory(_ path: FilePath, _: any Error) {
+        XCTFail("Unexpected unreadable directory: \(path.string)")
+    }
+
     func testBraces() {
         let pattern = "\(baseDir)/ba{r,y,z}"
-        let paths = FilePath.glob(pattern).sorted()
+        let paths = FilePath.glob(pattern, onUnreadableDirectory: Self.failOnUnreadableDirectory).sorted()
         XCTAssertPathsEqual(paths, ["\(baseDir)/bar", "\(baseDir)/baz"])
     }
 
     func testNothingMatches() {
         let pattern = "\(baseDir)/nothing"
-        let paths = FilePath.glob(pattern).sorted()
+        let paths = FilePath.glob(pattern, onUnreadableDirectory: Self.failOnUnreadableDirectory).sorted()
         XCTAssertPathsEqual(paths, [])
     }
 
     func testDirectAccess() {
         let pattern = "\(baseDir)/ba{r,y,z}"
-        let paths = FilePath.glob(pattern).sorted()
+        let paths = FilePath.glob(pattern, onUnreadableDirectory: Self.failOnUnreadableDirectory).sorted()
         XCTAssertPathsEqual(paths, ["\(baseDir)/bar", "\(baseDir)/baz"])
     }
 
     func testGlobstarNoSlash() {
         // Should be the equivalent of "ls -d -1 /(baseDir)/**"
         let pattern = "\(baseDir)/**"
-        let paths = FilePath.glob(pattern).sorted()
+        let paths = FilePath.glob(pattern, onUnreadableDirectory: Self.failOnUnreadableDirectory).sorted()
         XCTAssertPathsEqual(paths, [
             baseDir,
             "\(baseDir)/**",
@@ -79,7 +129,7 @@ final class FilePathGlobTest: XCTestCase {
     func testGlobstarWithSlash() {
         // Should be the equivalent of "ls -d -1 /(baseDir)/**/"
         let pattern = "\(baseDir)/**/"
-        let paths = FilePath.glob(pattern).sorted()
+        let paths = FilePath.glob(pattern, onUnreadableDirectory: Self.failOnUnreadableDirectory).sorted()
         XCTAssertPathsEqual(paths, [
             baseDir,
             "\(baseDir)/**",
@@ -94,7 +144,7 @@ final class FilePathGlobTest: XCTestCase {
     func testGlobstarWithSlashAndWildcard() {
         // Should be the equivalent of "ls -d -1 /(baseDir)/**/*"
         let pattern = "\(baseDir)/**/*"
-        let paths = FilePath.glob(pattern).sorted()
+        let paths = FilePath.glob(pattern, onUnreadableDirectory: Self.failOnUnreadableDirectory).sorted()
         XCTAssertPathsEqual(paths, [
             "\(baseDir)/**",
             "\(baseDir)/** ExampleFolder",
@@ -118,7 +168,7 @@ final class FilePathGlobTest: XCTestCase {
 
     func testDoubleGlobstar() {
         let pattern = "\(baseDir)/**/dir2/**/*"
-        let paths = FilePath.glob(pattern).sorted()
+        let paths = FilePath.glob(pattern, onUnreadableDirectory: Self.failOnUnreadableDirectory).sorted()
         XCTAssertPathsEqual(paths, [
             "\(baseDir)/dir1/dir2/dir3",
             "\(baseDir)/dir1/dir2/dir3/file2.ext",
@@ -128,7 +178,7 @@ final class FilePathGlobTest: XCTestCase {
     func testRelative() {
         FilePath(baseDir).chdir {
             let pattern = "**/*.ext"
-            let paths = FilePath.glob(pattern).sorted()
+            let paths = FilePath.glob(pattern, onUnreadableDirectory: Self.failOnUnreadableDirectory).sorted()
             XCTAssertPathsEqual(paths, [
                 "\(baseDir)/** ExampleFolder/file3.ext",
                 "\(baseDir)/**/file4.ext",
@@ -144,7 +194,7 @@ final class FilePathGlobTest: XCTestCase {
     func testRelativeParent() {
         FilePath("\(baseDir)/dir1").chdir {
             let pattern = "../bar"
-            let paths = FilePath.glob(pattern).sorted()
+            let paths = FilePath.glob(pattern, onUnreadableDirectory: Self.failOnUnreadableDirectory).sorted()
             XCTAssertPathsEqual(paths, [
                 "\(baseDir)/bar",
             ])
@@ -152,7 +202,7 @@ final class FilePathGlobTest: XCTestCase {
 
         FilePath("\(baseDir)/dir1/dir2").chdir {
             let pattern = "../../**/*.ext"
-            let paths = FilePath.glob(pattern).sorted()
+            let paths = FilePath.glob(pattern, onUnreadableDirectory: Self.failOnUnreadableDirectory).sorted()
             XCTAssertPathsEqual(paths, [
                 "\(baseDir)/** ExampleFolder/file3.ext",
                 "\(baseDir)/**/file4.ext",

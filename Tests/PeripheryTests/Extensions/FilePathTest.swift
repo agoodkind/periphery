@@ -16,4 +16,12 @@ final class FilePathTest: XCTestCase {
         XCTAssertEqual(FilePath("/a/b/c/d").relativeTo(FilePath("/a/b/c")).string, "d")
         XCTAssertEqual(FilePath("/a/b").relativeTo(FilePath("/a/b/c/d")).string, "../..")
     }
+
+    func testChdirRestoresTheCurrentDirectoryWhenTheClosureThrows() {
+        struct Failure: Error {}
+        let previous = FilePath.current
+        let target = FilePath(NSTemporaryDirectory())
+        XCTAssertThrowsError(try target.chdir { throw Failure() })
+        XCTAssertEqual(FilePath.current, previous)
+    }
 }

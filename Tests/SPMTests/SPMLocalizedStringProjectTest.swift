@@ -46,7 +46,8 @@
 
         func testRetainsKeysPassedToUnresolvedCallees() {
             assertReferenced(.localizedString("plain_objc_callee_key"))
-            assertReferenced(.localizedString("plain_closure_key"))
+            // The closure takes a `String`: the index store shows that the literal is not a key.
+            assertNotReferenced(.localizedString("plain_closure_key"))
         }
 
         func testRetainsKeysMatchingUnresolvedPrefix() {
@@ -234,11 +235,11 @@
             )
 
             XCTAssertThrowsError(try pipeline.perform(), file: file, line: line) { error in
-                let description = error.localizedDescription
+                let description = "\(error)"
                 let firstLine = description.split(separator: "\n").first.map(String.init) ?? ""
-                XCTAssertTrue(firstLine.hasPrefix("Failed to read String Catalog at path: "), description, file: file, line: line)
+                XCTAssertTrue(firstLine.hasPrefix("Could not read or parse String Catalog at "), description, file: file, line: line)
                 XCTAssertTrue(
-                    firstLine.hasSuffix("/Sources/CatalogReadFailure/Localizable.xcstrings"),
+                    firstLine.contains("/Sources/CatalogReadFailure/Localizable.xcstrings: "),
                     description,
                     file: file,
                     line: line

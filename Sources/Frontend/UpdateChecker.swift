@@ -2,13 +2,14 @@ import Configuration
 import Foundation
 import Logger
 import Shared
+import Synchronization
 
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
 
-final class UpdateChecker {
-    struct Release {
+final class UpdateChecker: Sendable {
+    struct Release: Sendable {
         let tag: String
         let url: URL
     }
@@ -16,29 +17,32 @@ final class UpdateChecker {
     /// Keep the session until the process exits. Foundation on Linux can abort
     /// the process when it frees a session that has an open connection.
     /// https://github.com/swiftlang/swift-corelibs-foundation/issues/5203
-    private static let urlSession = URLSession(configuration: .ephemeral)
+    private static let urlSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 30
+        config.timeoutIntervalForResource = 30
+        return URLSession(configuration: config)
+    }()
 
     private let logger: Logger
     private let debugLogger: ContextualLogger
-    private let configuration: Configuration
+    /// Only the xcode format performs the update check, because it may interfere with parsing json and csv.
+    private let isEnabled: Bool
     private let latestReleaseURL: URL
-    private var latestRelease: Release?
     private let semaphore: DispatchSemaphore
-    private var error: Error?
+    /// Written on the URLSession callback queue, read on the caller's thread.
+    private let state = Mutex<(latestRelease: Release?, error: Error?)>((nil, nil))
 
     required init(logger: Logger, configuration: Configuration) {
         self.logger = logger
         debugLogger = logger.contextualized(with: "update-check")
-        self.configuration = configuration
+        isEnabled = !configuration.disableUpdateCheck && configuration.outputFormat.supportsAuxiliaryOutput
         latestReleaseURL = URL(string: "https://github.com/agoodkind/periphery/releases/latest")!
         semaphore = DispatchSemaphore(value: 0)
     }
 
     func run() {
-        // We only perform the update check with xcode format because it may interfere with
-        // parsing json and csv.
-        guard !configuration.disableUpdateCheck,
-              configuration.outputFormat.supportsAuxiliaryOutput else { return }
+        guard isEnabled else { return }
 
         var urlRequest = URLRequest(url: latestReleaseURL)
         urlRequest.httpMethod = "HEAD"
@@ -48,15 +52,16 @@ final class UpdateChecker {
 
             if let error {
                 debugLogger.debug("error: \(error.localizedDescription)")
-                self.error = error
+                state.withLock { $0.error = error }
                 semaphore.signal()
                 return
             }
 
             do {
-                latestRelease = try release(from: response)
+                let release = try release(from: response)
+                state.withLock { $0.latestRelease = release }
             } catch {
-                self.error = error
+                state.withLock { $0.error = error }
                 debugLogger.debug(error.localizedDescription)
             }
             semaphore.signal()
@@ -93,7 +98,7 @@ final class UpdateChecker {
     }
 
     func notifyIfAvailable() {
-        guard let latestRelease else { return }
+        guard let latestRelease = state.withLock({ $0.latestRelease }) else { return }
 
         let latestVersion = latestRelease.tag
 
@@ -114,6 +119,7 @@ final class UpdateChecker {
 
     func wait() -> Result<Release, PeripheryError> {
         let waitResult = semaphore.wait(timeout: .now() + 60)
+        let (latestRelease, error) = state.withLock { ($0.latestRelease, $0.error) }
 
         if let error {
             return .failure(.underlyingError(error))

@@ -1,0 +1,16 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "probe.fixture.key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "probe.fixture.key"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

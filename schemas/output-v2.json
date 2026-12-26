@@ -1,0 +1,144 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/agoodkind/periphery/main/schemas/output-v2.json",
+  "title": "periphery json-v2 output",
+  "description": "The document that 'periphery scan --format json-v2' writes. Paths are relative to run.projectRoot.",
+  "type": "object",
+  "required": ["version", "run", "results"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "description": "Version of the document, raised when a change can break a reader.",
+      "const": 2
+    },
+    "run": {
+      "type": "object",
+      "required": ["tool", "projectRoot"],
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "type": "object",
+          "required": ["name", "version"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "const": "periphery" },
+            "version": { "type": "string", "description": "Version of periphery that wrote the document." }
+          }
+        },
+        "projectRoot": {
+          "type": "string",
+          "description": "Absolute path of the project root, which every path of the results is relative to."
+        }
+      }
+    },
+    "results": {
+      "type": "array",
+      "description": "Results sorted by file, line, column, rule and id.",
+      "items": { "$ref": "#/definitions/result" }
+    }
+  },
+  "definitions": {
+    "location": {
+      "type": "object",
+      "required": ["file", "line", "column"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Path relative to run.projectRoot; it starts with '..' for a file outside the project root."
+        },
+        "line": { "type": "integer", "description": "1-based." },
+        "column": { "type": "integer", "description": "1-based." }
+      }
+    },
+    "stringList": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "result": {
+      "type": "object",
+      "required": [
+        "id",
+        "rule",
+        "message",
+        "kind",
+        "name",
+        "accessibility",
+        "modifiers",
+        "attributes",
+        "modules",
+        "usrs",
+        "location",
+        "related",
+        "fixable"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable id of the result: it survives an edit above the declaration and another checkout.",
+          "pattern": "^p2_[a-z2-7]{32}$"
+        },
+        "rule": {
+          "description": "Rule id, as 'periphery list-rules' prints it.",
+          "enum": [
+            "unused",
+            "unused-import",
+            "unused-parameter",
+            "unused-localized-string",
+            "unused-asset-color",
+            "unused-asset-image",
+            "unused-metal-function",
+            "missing-metal-function",
+            "assign-only-property",
+            "unassigned-optional",
+            "redundant-protocol",
+            "redundant-public",
+            "redundant-open",
+            "missing-final",
+            "redundant-access-level",
+            "empty-extension",
+            "superfluous-ignore",
+            "test-only"
+          ]
+        },
+        "message": { "type": "string", "description": "What the result reports, in one sentence." },
+        "kind": { "type": "string", "description": "Kind of the declaration, e.g. 'class' or 'function.method.instance'." },
+        "name": { "type": "string" },
+        "accessibility": { "type": "string" },
+        "modifiers": { "$ref": "#/definitions/stringList" },
+        "attributes": { "$ref": "#/definitions/stringList" },
+        "modules": { "$ref": "#/definitions/stringList" },
+        "usrs": { "$ref": "#/definitions/stringList" },
+        "location": { "$ref": "#/definitions/location" },
+        "related": {
+          "type": "array",
+          "description": "The conformances of a redundant protocol, empty for the other rules.",
+          "items": {
+            "type": "object",
+            "required": ["kind", "name", "usr", "message", "location"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "type": "string" },
+              "name": { "type": "string" },
+              "usr": { "type": "string" },
+              "message": { "type": "string" },
+              "location": { "$ref": "#/definitions/location" }
+            }
+          }
+        },
+        "fixable": { "type": "boolean", "description": "Whether 'periphery fix' removes the result." },
+        "asset": {
+          "type": "object",
+          "description": "The asset of an unused asset catalog color or image, absent for the other results.",
+          "required": ["name", "paths"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": ["string", "null"] },
+            "paths": { "$ref": "#/definitions/stringList" }
+          }
+        }
+      }
+    }
+  }
+}

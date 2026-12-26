@@ -5,9 +5,8 @@ require 'json'
 PRODUCTS = {
     "ArgumentParser" => "@swift_argument_parser",
     "SystemPackage" => "@swift-system",
-    "IndexStore" => "@swift-index-store",
-    "FilenameMatcher" => "@swift-filename-matcher",
     "Yams" => "@yams",
+    "SwiftIfConfig" => "@swift-syntax",
     "SwiftParser" => "@swift-syntax",
     "SwiftSyntax" => "@swift-syntax",
     "XcodeProj" => "@xcodeproj",
@@ -21,6 +20,14 @@ VISIBILITY = {
 MACOS_DEPS = [
     "//Sources:XcodeSupport"
 ]
+
+# The IndexStore target links the library that swift-index-store publishes.
+INDEX_STORE_LIBRARY = <<~EOS
+    select({
+        "@platforms//os:linux": ["@LinuxIndexStore//:libIndexStore"],
+        "//conditions:default": ["@StaticIndexStore//:libIndexStore"],
+    })
+EOS
 
 def parse_json
     JSON.parse(`swift package describe --type json`)
@@ -88,6 +95,26 @@ def generate_attrs(target, name, path, sources, deps, visibility)
     attrs
 end
 
+def generate_cc_rule(target)
+    path = target["path"].split("/").last
+    name = target["name"]
+    <<~EOS
+    cc_library(
+        name = "#{name}",
+        srcs = [#{quote(generate_sources(target)).join(", ")}],
+        hdrs = glob(["#{path}/include/*.h"]),
+        aspect_hints = [":#{name}_swift_interop"],
+        includes = ["#{path}/include"],
+        linkstatic = True,
+    )
+
+    swift_interop_hint(
+        name = "#{name}_swift_interop",
+        module_name = "#{name}",
+    )
+    EOS
+end
+
 def generate_bazel_rule(path, rule, name, attrs)
     formatted_attrs = attrs.map { |k, v| "    #{k} = #{v}" }.join(",\n")
     formatted_rule = "#{rule}(\n#{formatted_attrs}\n)"
@@ -121,6 +148,8 @@ rules = json["targets"].map do |target|
 
     puts generate_label(target)
 
+    next generate_cc_rule(target) if target["module_type"] == "ClangTarget"
+
     type = target["type"]
     sources = generate_sources(target)
     deps = generate_dependencies(target, labels)
@@ -133,11 +162,13 @@ rules = json["targets"].map do |target|
 
     visibility = VISIBILITY[name]
     attrs = generate_attrs(target, name, path, sources, deps, visibility)
+    attrs["deps"] += " + #{INDEX_STORE_LIBRARY}" if name == "IndexStore"
     generate_bazel_rule(path, rule, name, attrs)
 end
 
 File.write("Sources/BUILD.bazel", <<~EOS)
-    load("@rules_swift//swift:swift.bzl", "swift_binary", "swift_library")
+    load("@rules_cc//cc:defs.bzl", "cc_library")
+    load("@rules_swift//swift:swift.bzl", "swift_binary", "swift_interop_hint", "swift_library")
     load("//bazel/internal:opt.bzl", "optimized_swift_binary")  # buildifier: disable=bzl-visibility
 
     #{rules.join("\n\n")}

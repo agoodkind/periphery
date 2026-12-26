@@ -4,26 +4,33 @@ import SourceGraph
 import SwiftSyntax
 
 public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
-    public typealias Result = (
-        location: Location,
-        accessibility: Accessibility?,
-        modifiers: [String],
-        attributes: Set<DeclarationAttribute>,
-        commentCommands: [CommentCommand],
-        variableType: String?,
-        variableTypeLocations: Set<Location>,
-        parameterTypeLocations: Set<Location>,
-        returnTypeLocations: Set<Location>,
-        throwTypeLocations: Set<Location>,
-        inheritedTypeLocations: Set<Location>,
-        genericParameterLocations: Set<Location>,
-        genericConformanceRequirementLocations: Set<Location>,
-        variableInitFunctionCallLocations: Set<Location>,
-        functionCallMetatypeArgumentLocations: Set<Location>,
-        typeInitializerLocations: Set<Location>,
-        variableInitExprLocations: Set<Location>,
-        hasGenericFunctionReturnedMetatypeParameters: Bool
-    )
+    public struct Result {
+        public let location: Location
+        public let accessibility: Accessibility?
+        public let modifiers: [String]
+        public let attributes: Set<DeclarationAttribute>
+        public let commentCommands: [CommentCommand]
+        public let variableType: String?
+        public let variableTypeLocations: Set<Location>
+        public let parameterTypeLocations: Set<Location>
+        public let returnTypeLocations: Set<Location>
+        public let throwTypeLocations: Set<Location>
+        public let inheritedTypeLocations: Set<Location>
+        public let genericParameterLocations: Set<Location>
+        public let genericConformanceRequirementLocations: Set<Location>
+        public let variableInitFunctionCallLocations: Set<Location>
+        public let functionCallMetatypeArgumentLocations: Set<Location>
+        public let typeInitializerLocations: Set<Location>
+        public let variableInitExprLocations: Set<Location>
+        public let hasGenericFunctionReturnedMetatypeParameters: Bool
+        public let isOptionalType: Bool
+        public let hasNonNilInitialValue: Bool
+        public let isInitializedByCall: Bool
+        public let isInitializedByReference: Bool
+        public let isActor: Bool
+        public let isConstant: Bool
+        public let hasBody: Bool
+    }
 
     private let sourceLocationBuilder: SourceLocationBuilder
     private let typeSyntaxInspector: TypeSyntaxInspector
@@ -50,6 +57,7 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
             inheritanceClause: node.inheritanceClause,
             genericParameterClause: node.genericParameterClause,
             genericWhereClause: node.genericWhereClause,
+            isActor: true,
             at: node.name.positionAfterSkippingLeadingTrivia
         )
     }
@@ -106,7 +114,7 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
             parse(
                 modifiers: node.modifiers,
                 attributes: node.attributes,
-                trivia: node.leadingTrivia,
+                trivia: node.commentCommandTrivia,
                 enumCaseParameterClause: element.parameterClause,
                 at: element.name.positionAfterSkippingLeadingTrivia
             )
@@ -151,6 +159,7 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
             returnClause: node.signature.returnClause,
             genericParameterClause: node.genericParameterClause,
             genericWhereClause: node.genericWhereClause,
+            hasBody: node.body != nil,
             at: node.name.positionAfterSkippingLeadingTrivia
         )
     }
@@ -190,6 +199,18 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
         )
     }
 
+    public func visitPost(_ node: AccessorDeclSyntax) {
+        // Only an attributed accessor is recorded, e.g. an `@inlinable get` whose body is emitted into clients.
+        guard !node.attributes.isEmpty else { return }
+
+        parse(
+            modifiers: nil,
+            attributes: node.attributes,
+            trivia: nil,
+            at: node.accessorSpecifier.positionAfterSkippingLeadingTrivia
+        )
+    }
+
     public func visitPost(_ node: VariableDeclSyntax) {
         for binding in node.bindings {
             if binding.pattern.is(IdentifierPatternSyntax.self) {
@@ -205,6 +226,8 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
                     returnClause: closureSignature?.returnClause,
                     variableInitFunctionCallExpr: functionCallExpr,
                     variableInitExpr: binding.initializer?.value,
+                    hasNonNilInitialValue: hasNonNilInitialValue(binding.initializer?.value),
+                    isConstant: node.bindingSpecifier.tokenKind == .keyword(.let),
                     at: binding.positionAfterSkippingLeadingTrivia
                 )
             } else if let tuplePatternSyntax = binding.pattern.as(TuplePatternSyntax.self) {
@@ -212,7 +235,8 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
                     node: node,
                     pattern: tuplePatternSyntax,
                     typeTuple: binding.typeAnnotation?.type.as(TupleTypeSyntax.self)?.elements,
-                    initializerTuple: binding.initializer?.value.as(TupleExprSyntax.self)?.elements
+                    initializerTuple: binding.initializer?.value.as(TupleExprSyntax.self)?.elements,
+                    hasOpaqueInitializer: hasOpaqueTupleInitializer(binding.initializer?.value)
                 )
             } else {
                 parse(
@@ -225,12 +249,11 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
         }
     }
 
-    func visitVariableTupleBinding(node: VariableDeclSyntax, pattern: TuplePatternSyntax, typeTuple: TupleTypeElementListSyntax?, initializerTuple: LabeledExprListSyntax?) {
-        let elements = Array(pattern.elements)
-        let types: [TupleTypeElementSyntax?] = typeTuple?.map(\.self) ?? Array(repeating: nil, count: elements.count)
-        let initializers: [LabeledExprSyntax?] = initializerTuple?.map(\.self) ?? Array(repeating: nil, count: elements.count)
+    func visitVariableTupleBinding(node: VariableDeclSyntax, pattern: TuplePatternSyntax, typeTuple: TupleTypeElementListSyntax?, initializerTuple: LabeledExprListSyntax?, hasOpaqueInitializer: Bool) {
+        let types: [TupleTypeElementSyntax?] = typeTuple?.map(\.self) ?? Array(repeating: nil, count: pattern.elements.count)
+        let initializers: [LabeledExprSyntax?] = initializerTuple?.map(\.self) ?? Array(repeating: nil, count: pattern.elements.count)
 
-        for (element, (type, initializer)) in zip(elements, zip(types, initializers)) {
+        for (element, (type, initializer)) in zip(pattern.elements, zip(types, initializers)) {
             if let elementTuplePattern = element.pattern.as(TuplePatternSyntax.self) {
                 let typeTuple = type?.type.as(TupleTypeSyntax.self)?.elements
                 let initializerTuple = initializer?.expression.as(TupleExprSyntax.self)?.elements
@@ -239,7 +262,8 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
                     node: node,
                     pattern: elementTuplePattern,
                     typeTuple: typeTuple,
-                    initializerTuple: initializerTuple
+                    initializerTuple: initializerTuple,
+                    hasOpaqueInitializer: hasOpaqueInitializer || hasOpaqueTupleInitializer(initializer?.expression)
                 )
             } else {
                 parse(
@@ -248,6 +272,8 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
                     trivia: node.commentCommandTrivia,
                     variableType: type?.type,
                     variableInitFunctionCallExpr: initializer?.expression.as(FunctionCallExprSyntax.self),
+                    hasNonNilInitialValue: hasOpaqueInitializer || hasNonNilInitialValue(initializer?.expression),
+                    isConstant: node.bindingSpecifier.tokenKind == .keyword(.let),
                     at: element.positionAfterSkippingLeadingTrivia
                 )
             }
@@ -325,10 +351,15 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
         variableInitFunctionCallExpr: FunctionCallExprSyntax? = nil,
         variableInitExpr: ExprSyntax? = nil,
         typeInitializerClause: TypeInitializerClauseSyntax? = nil,
+        hasNonNilInitialValue: Bool = false,
+        isActor: Bool = false,
+        isConstant: Bool = false,
+        hasBody: Bool = true,
         at position: AbsolutePosition
     ) {
         let modifierNames = modifiers?.map(\.name.text) ?? []
-        let accessibility = modifierNames.mapFirst { Accessibility(rawValue: $0) }
+        // Setter access modifiers such as `private(set)` do not set the access level of the declaration.
+        let accessibility = modifiers?.filter { $0.detail == nil }.mapFirst { Accessibility(rawValue: $0.name.text) }
 
         var parsedAttributes: Set<DeclarationAttribute> = []
 
@@ -360,7 +391,7 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
         let allParameterClauseLocations = parameterClauseLocations.union(enumCaseParameterClauseLocations)
             .union(closureParameterClauseLocations)
 
-        results.append((
+        results.append(Result(
             location: location,
             accessibility: accessibility,
             modifiers: modifierNames,
@@ -378,7 +409,14 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
             functionCallMetatypeArgumentLocations: functionCallMetatypeArgumentLocations(for: variableInitFunctionCallExpr),
             typeInitializerLocations: typeLocations(for: typeInitializerClause?.value),
             variableInitExprLocations: memberBaseLocations(for: variableInitExpr),
-            hasGenericFunctionReturnedMetatypeParameters: hasGenericFunctionReturnedMetatypeParameters
+            hasGenericFunctionReturnedMetatypeParameters: hasGenericFunctionReturnedMetatypeParameters,
+            isOptionalType: variableType.map { typeSyntaxInspector.isOptional($0) } ?? false,
+            hasNonNilInitialValue: hasNonNilInitialValue,
+            isInitializedByCall: variableInitFunctionCallExpr != nil,
+            isInitializedByReference: variableInitExpr.map { $0.is(DeclReferenceExprSyntax.self) || $0.is(MemberAccessExprSyntax.self) } ?? false,
+            isActor: isActor,
+            isConstant: isConstant,
+            hasBody: hasBody
         ))
     }
 
@@ -406,6 +444,20 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
 
                 return false
             }
+    }
+
+    private func hasNonNilInitialValue(_ initializer: ExprSyntax?) -> Bool {
+        guard let initializer else { return false }
+
+        return !initializer.is(NilLiteralExprSyntax.self)
+    }
+
+    /// A tuple binding initialized by anything other than a tuple literal (e.g. a function call) gives each element
+    /// a value that cannot be attributed syntactically, so every element is considered initialized.
+    private func hasOpaqueTupleInitializer(_ initializer: ExprSyntax?) -> Bool {
+        guard let initializer else { return false }
+
+        return !initializer.is(TupleExprSyntax.self)
     }
 
     private func type(for typeSyntax: TypeSyntax?) -> String? {
@@ -592,7 +644,7 @@ public final class DeclarationSyntaxVisitor: PeripherySyntaxVisitor {
 
 // MARK: - Inline Comment Commands
 
-private extension SyntaxProtocol {
+extension SyntaxProtocol {
     /// All trivia where inline comment commands can be found.
     ///
     /// Matches uses like these:

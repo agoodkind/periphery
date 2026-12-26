@@ -1,4 +1,5 @@
 #if os(macOS)
+    import Configuration
     @testable import TestShared
     import XCTest
 
@@ -6,10 +7,8 @@
         override static func setUp() {
             super.setUp()
 
-            let configuration = nativeBuildConfiguration()
-
-            build(projectPath: SPMProjectMacOSPath, configuration: configuration)
-            index(configuration: configuration)
+            build(projectPath: SPMProjectMacOSPath)
+            index(configuration: Configuration())
         }
 
         func testRetainsInterfaceBuilderDeclarations() {
@@ -22,20 +21,6 @@
                 self.assertNotReferenced(.varInstance("unusedMacOutlet"))
                 self.assertNotReferenced(.functionMethodInstance("unusedMacAction(_:)"))
                 self.assertNotReferenced(.varInstance("unusedMacInspectable"))
-            }
-        }
-
-        func testStatePropertyReads() {
-            assertReferenced(.struct("StateMacroView")) {
-                self.assertReferenced(.varInstance("projected"))
-                self.assertReferenced(.varInstance("direct"))
-                self.assertReferenced(.varInstance("backing"))
-                self.assertReferenced(.varInstance("qualified"))
-                self.assertReferenced(.varInstance("crossFile"))
-                self.assertReferenced(.varInstance("rootRead"))
-                self.assertNotReferenced(.varInstance("unused"))
-                self.assertNotReferenced(.varInstance("deadBinding"))
-                self.assertNotReferenced(.functionMethodInstance("unusedBinding()"))
             }
         }
 
@@ -60,6 +45,20 @@
             assertReferenced(.class("SPMImplicitModelTransformer"))
             assertReferenced(.class("SPMDeclaredModelTransformer"))
             assertNotReferenced(.class("SPMUnusedModelTransformer"))
+        }
+
+        func testStatePropertyReads() {
+            assertReferenced(.struct("StateMacroView")) {
+                self.assertReferenced(.varInstance("projected"))
+                self.assertReferenced(.varInstance("direct"))
+                self.assertReferenced(.varInstance("backing"))
+                self.assertReferenced(.varInstance("qualified"))
+                self.assertReferenced(.varInstance("crossFile"))
+                self.assertReferenced(.varInstance("rootRead"))
+                self.assertNotReferenced(.varInstance("unused"))
+                self.assertNotReferenced(.varInstance("deadBinding"))
+                self.assertNotReferenced(.functionMethodInstance("unusedBinding()"))
+            }
         }
     }
 #endif

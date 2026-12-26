@@ -3,10 +3,10 @@ import Foundation
 import Shared
 
 /// Builds a reference from a `Codable` conforming type to any child enum that conforms to `CodingKey`.
-final class CodingKeyEnumReferenceBuilder: SourceGraphMutator {
+final class CodingKeyEnumReferenceBuilder: GraphOnlyMutator {
     private let graph: SourceGraph
 
-    required init(graph: SourceGraph, configuration _: Configuration, swiftVersion _: SwiftVersion) {
+    init(graph: SourceGraph) {
         self.graph = graph
     }
 
@@ -24,7 +24,7 @@ final class CodingKeyEnumReferenceBuilder: SourceGraphMutator {
             for elem in enumDeclaration.declarations {
                 guard elem.kind == .enumelement else { continue }
 
-                graph.markRetained(elem)
+                graph.markRetained(elem, reason: RetentionReason(Self.self, "case of a CodingKeys enum"))
             }
 
             if graph.isCodable(parent) {

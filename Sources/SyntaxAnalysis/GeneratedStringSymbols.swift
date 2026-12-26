@@ -1,8 +1,16 @@
 import SwiftParser
 import SwiftSyntax
 
+/// Reads the String Catalog symbols Xcode generates in `GeneratedStringSymbols_<Table>.swift`
+/// (`STRING_CATALOG_GENERATE_SYMBOLS`), e.g.
+/// `static var settingsTitle: LocalizedStringResource { LocalizedStringResource("settings.title", table: ...) }`.
+///
+/// Based on agoodkind/periphery@783b5f8 by Alex Goodkind.
 public final class GeneratedStringSymbols: SyntaxVisitor {
+    /// The catalogue key of each generated symbol, by the line of the symbol's name, where the index store records its
+    /// definition.
     public private(set) var keysByLine: [Int: String] = [:]
+
     private let converter: SourceLocationConverter
 
     private init(tree: SourceFileSyntax) {
@@ -22,46 +30,46 @@ public final class GeneratedStringSymbols: SyntaxVisitor {
 
         for binding in node.bindings {
             guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self),
-                  let block = binding.accessorBlock,
-                  let key = key(in: block)
+                  let accessorBlock = binding.accessorBlock,
+                  let key = Self.key(in: accessorBlock)
             else { continue }
 
-            let line = converter.location(for: identifier.identifier.positionAfterSkippingLeadingTrivia).line
-            keysByLine[line] = key
+            keysByLine[converter.location(for: identifier.identifier.positionAfterSkippingLeadingTrivia).line] = key
         }
+
         return .skipChildren
     }
 
     override public func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         guard node.modifiers.contains(where: { $0.name.text == "static" }),
               let body = node.body,
-              let key = key(in: body)
+              let key = Self.key(in: body)
         else { return .skipChildren }
 
-        let line = converter.location(for: node.name.positionAfterSkippingLeadingTrivia).line
-        keysByLine[line] = key
+        keysByLine[converter.location(for: node.name.positionAfterSkippingLeadingTrivia).line] = key
         return .skipChildren
     }
 
-    private func key(in node: some SyntaxProtocol) -> String? {
-        let visitor = KeyVisitor(viewMode: .sourceAccurate)
-        visitor.walk(node)
-        guard visitor.keys.count == 1 else { return nil }
+    // MARK: - Private
 
-        return visitor.keys.first
+    /// The key of the single `LocalizedStringResource("key", ...)` the symbol returns.
+    private static func key(in node: some SyntaxProtocol) -> String? {
+        let collector = ResourceKeyCollector(viewMode: .sourceAccurate)
+        collector.walk(node)
+        guard collector.keys.count == 1 else { return nil }
+
+        return collector.keys.first
     }
 }
 
-private final class KeyVisitor: SyntaxVisitor {
+private final class ResourceKeyCollector: SyntaxVisitor {
     var keys: Set<String> = []
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let name = node.calledExpression.as(DeclReferenceExprSyntax.self),
-              name.baseName.text == "LocalizedStringResource",
+        guard node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "LocalizedStringResource",
               let argument = node.arguments.first,
               argument.label == nil,
-              let literal = argument.expression.as(StringLiteralExprSyntax.self),
-              let key = literal.representedLiteralValue
+              let key = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
         else { return .visitChildren }
 
         keys.insert(key)

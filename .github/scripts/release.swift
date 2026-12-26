@@ -725,7 +725,7 @@ struct ReleaseContext {
             throw ReleaseError("Cannot read the installer file mode from \(source)")
         }
         for (path, mode, pattern, replacement) in [
-            ("Sources/Frontend/Version.swift", "100644", #"^let PeripheryVersion = ".*"$"#, "let PeripheryVersion = \"\(version)\""),
+            ("Sources/Shared/Version.swift", "100644", #"^public let PeripheryVersion = ".*"$"#, "public let PeripheryVersion = \"\(version)\""),
             ("scripts/install.sh", String(installerMode), "^VERSION=.*$", "VERSION=\(version)"),
             ("MODULE.bazel", "100644", #"^    version = ".*",$"#, "    version = \"\(version)\","),
         ] {
@@ -936,7 +936,7 @@ func prepare() throws {
     }
     print("Release version \(version) for commit \(head) comes from \(source.rawValue)")
     let root = URL(fileURLWithPath: files.currentDirectoryPath)
-    try replace(#"^let PeripheryVersion = ".*"$"#, with: "let PeripheryVersion = \"\(version)\"", in: root.appendingPathComponent("Sources/Frontend/Version.swift"))
+    try replace(#"^public let PeripheryVersion = ".*"$"#, with: "public let PeripheryVersion = \"\(version)\"", in: root.appendingPathComponent("Sources/Shared/Version.swift"))
     try replace("^VERSION=.*$", with: "VERSION=\(version)", in: root.appendingPathComponent("scripts/install.sh"))
     try createReleaseTag(version, source: head)
     try append("release=true\nversion=\(version)\nversion_source=\(source.rawValue)\nsource_sha=\(head)\n", to: output)

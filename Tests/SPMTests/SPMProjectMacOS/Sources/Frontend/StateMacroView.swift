@@ -2,7 +2,7 @@
 //  StateMacroView.swift
 //  SPMProjectMacOS
 //
-//  Created by Alexander Goodkind <alex@goodkind.io> on 2026-10-27
+//  Created by Alexander Goodkind on 2026-10-27
 //
 
 import SwiftUI
@@ -18,7 +18,7 @@ struct StateMacroView: View {
     @State private var unused = false
     @State private var deadBinding = false
 
-    // Keep synthesized initializer parameters from referencing the state properties.
+    /// Keep synthesized initializer parameters from referencing the state properties.
     init() {}
 
     var body: some View {

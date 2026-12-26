@@ -1,6 +1,39 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "spm_hashable_contains_key" : {
+
+    },
+    "spm_hashable_default_key" : {
+
+    },
+    "spm_hashable_insert_key" : {
+
+    },
+    "spm_hashable_remove_key" : {
+
+    },
+    "spm_hashable_subscript_key" : {
+
+    },
+    "spm_interpolated.beta" : {
+
+    },
+    "spm_main_bundle.gamma" : {
+
+    },
+    "spm_prefix.alpha" : {
+
+    },
+    "spm_ternary_first_key" : {
+
+    },
+    "spm_ternary_second_key" : {
+
+    },
+    "spm_ternary_third_key" : {
+
+    },
     "spm_unused_key" : {
       "localizations" : {
         "en" : {

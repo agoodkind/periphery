@@ -4,57 +4,117 @@ import Shared
 
 /// Retains localized string declarations from xcstrings files that are used in Swift source code.
 ///
-/// The mutator retains a catalog key when Swift source anywhere in the scan uses it as a static literal or as an
-/// interpolated literal with matching format specifiers.
-/// It also retains keys that match unresolved lookups in the selected bundle scope.
-/// It retains every key when the catalog does not have an owning module or an indexed localized symbol cannot be
-/// matched to a generating module. When the generated source is missing, it retains keys in the generating module.
+/// A key built at runtime retains the catalogue keys starting with its literal prefix (every key without a prefix, only
+/// with `retain_runtime_localized_keys`):
+/// in the catalogues of the calling module for a `bundle: .module` lookup, in those of the main bundle for a lookup
+/// without a bundle, in every catalogue otherwise. A catalogue
+/// with an unknown owning module is matched against the runtime keys of every module.
+///
+/// A key built at runtime without a literal prefix usually comes from a literal held next to the lookup, e.g.
+/// `let keys = ["key"]` then `Bundle.main.localizedString(forKey: key, ...)` in a loop: every string literal of a
+/// file with such a lookup that equals a catalogue key marks that key as used. Literals of the other files are not
+/// considered, so that one lookup does not turn every literal of its module into a key.
+///
+/// With `report_test_only`, a key that only test files use is retained for the tests only, so that it can still be
+/// reported as test-only.
+///
+/// Based on agoodkind/periphery@544a77d and 5c5af4c by Alex Goodkind.
 final class LocalizedStringRetainer: SourceGraphMutator {
-    /// The regular expression matches one printf-style format specifier, such as `%@`, `%lld`, `%lf`, or `%1$@`.
-    /// The Swift compiler writes these specifiers into catalog keys in place of interpolations.
-    private static let formatSpecifierPattern = #"%(?:\d+\$)?[-+ #0']*(?:\d+|\*)?(?:\.(?:\d+|\*))?(?:hh|h|ll|l|q|L|z|t|j)?[@dDiuUxXoOfFeEgGcCsSpaA]"#
-
     private let graph: SourceGraph
+    private let configuration: Configuration
 
-    required init(graph: SourceGraph, configuration _: Configuration, swiftVersion _: SwiftVersion) {
+    required init(graph: SourceGraph, configuration: Configuration, swiftVersion _: SwiftVersion) {
         self.graph = graph
+        self.configuration = configuration
     }
 
-    func mutate() {
-        let usedKeys = graph.usedLocalizedStringKeys
-        let keyFormats = graph.localizedStringKeyFormats.compactMap(Self.regularExpression(forSegments:))
-        let unresolvedPrefixesByModule = graph.unresolvedLocalizedStringKeyPrefixesByModule
+    func mutate() throws {
+        let all = try KeyUses(
+            keys: graph.usedLocalizedStringKeys.union(unprefixedRuntimeLookupCandidateKeys()),
+            hashableKeyedKeys: graph.hashableKeyedLocalizedStringKeys,
+            modulePrefixes: graph.runtimeLocalizedStringKeyPrefixesByModule,
+            globalPrefixes: graph.runtimeLocalizedStringKeyPrefixes,
+            graph: graph,
+            configuration: configuration
+        )
+
+        guard !all.isEmpty else { return }
+
+        let outsideTestFiles = try configuration.reportTestOnly ? usesOutsideTestFiles() : nil
 
         for declaration in graph.declarations(ofKind: .localizedString) {
             let key = declaration.name
-            let owningModules = declaration.location.file.modules
-            let mainPrefixes: Set<String> = graph.nonMainBundleCatalogs.contains(declaration.location.file.path.lexicallyNormalized())
-                ? []
-                : graph.mainBundleLocalizedStringKeyPrefixes
-            let prefixGroups = [graph.unresolvedLocalizedStringKeyPrefixes, mainPrefixes]
-                + owningModules.compactMap { unresolvedPrefixesByModule[$0] }
+            let file = declaration.location.file
+            // A catalogue without a known owner may belong to any bundle.
+            let isInMainBundle = !file.modules.isEmpty && !graph.nonMainBundleCatalogs.contains(file.path.lexicallyNormalized())
+            let owners = isInMainBundle ? file.modules.union([SourceGraph.mainBundleScope]) : file.modules
 
-            if owningModules.isEmpty
-                || graph.hasUnresolvedLocalizedSymbol
-                || usedKeys.contains(key)
-                || keyFormats.contains(where: { Self.matches(key, $0) })
-                || prefixGroups.lazy.joined().contains(where: { key.hasPrefix($0) })
-            {
-                graph.markRetained(declaration)
+            guard all.matches(key, owners: owners) else { continue }
+
+            if outsideTestFiles?.matches(key, owners: owners) ?? true {
+                graph.markRetained(declaration, reason: RetentionReason(Self.self, "localized string key used by the code"))
+            } else {
+                // Only test files use it: the full walk keeps it, the walk from the app does not start from it.
+                graph.markRetainedForTestsOnly(declaration, reason: RetentionReason(Self.self, "localized string key used only by code in test files, so the app does not use it through this retention"))
             }
         }
     }
 
-    // MARK: - Private
-
-    private static func regularExpression(forSegments segments: [String]) -> NSRegularExpression? {
-        let escapedSegments = segments.map { NSRegularExpression.escapedPattern(for: $0.replacingOccurrences(of: "%", with: "%%")) }
-        let pattern = "^" + escapedSegments.joined(separator: formatSpecifierPattern) + "$"
-        return try? NSRegularExpression(pattern: pattern)
+    private func usesOutsideTestFiles() throws -> KeyUses {
+        let uses = graph.localizedStringKeyUsesOutsideTestFiles
+        return try KeyUses(
+            keys: uses.keys.union(unprefixedRuntimeLookupCandidateKeys(outsideTestFilesOnly: true)),
+            hashableKeyedKeys: uses.hashableKeyedKeys,
+            modulePrefixes: uses.runtimePrefixesByModule,
+            globalPrefixes: uses.runtimePrefixes,
+            graph: graph,
+            configuration: configuration
+        )
     }
 
-    private static func matches(_ key: String, _ expression: NSRegularExpression) -> Bool {
-        let range = NSRange(key.startIndex ..< key.endIndex, in: key)
-        return expression.firstMatch(in: key, range: range) != nil
+    private func unprefixedRuntimeLookupCandidateKeys(outsideTestFilesOnly: Bool = false) -> Set<String> {
+        let files = Set(graph.unprefixedRuntimeLocalizedStringKeyLocations.map(\.file))
+            .filter { !outsideTestFilesOnly || !$0.isTestFile }
+
+        return files.reduce(into: Set<String>()) {
+            $0.formUnion(graph.localizedStringKeyCandidateLiteralsByFile[$1] ?? [])
+        }
+    }
+
+    /// The catalogue keys that some code uses, literally or through the prefix of a key built at runtime.
+    private struct KeyUses {
+        private let matcher: LocalizedStringKeyMatcher
+        private let modulePrefixes: [String: Set<String>]
+        private let globalPrefixes: Set<String>
+        private let allModulePrefixes: Set<String>
+
+        init(
+            keys: Set<String>,
+            hashableKeyedKeys: Set<String>,
+            modulePrefixes: [String: Set<String>],
+            globalPrefixes: Set<String>,
+            graph: SourceGraph,
+            configuration: Configuration
+        ) throws {
+            matcher = try LocalizedStringKeyMatcher(
+                usedKeys: keys.union(graph.declaresHashableLocalizedType ? hashableKeyedKeys : []),
+                patterns: configuration.localizedStringKeyPatterns
+            )
+            self.modulePrefixes = modulePrefixes
+            self.globalPrefixes = globalPrefixes
+            allModulePrefixes = modulePrefixes.values.reduce(into: Set<String>()) { $0.formUnion($1) }
+        }
+
+        var isEmpty: Bool {
+            matcher.isEmpty && modulePrefixes.isEmpty && globalPrefixes.isEmpty
+        }
+
+        func matches(_ key: String, owners: Set<String>) -> Bool {
+            let prefixes = owners.isEmpty
+                ? globalPrefixes.union(allModulePrefixes)
+                : owners.reduce(into: globalPrefixes) { $0.formUnion(modulePrefixes[$1] ?? []) }
+
+            return matcher.matches(key) || prefixes.contains(where: { key.hasPrefix($0) })
+        }
     }
 }
