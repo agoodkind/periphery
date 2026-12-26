@@ -13,10 +13,14 @@ final class UpdateChecker {
         let url: URL
     }
 
+    /// Keep the session until the process exits. Foundation on Linux can abort
+    /// the process when it frees a session that has an open connection.
+    /// https://github.com/swiftlang/swift-corelibs-foundation/issues/5203
+    private static let urlSession = URLSession(configuration: .ephemeral)
+
     private let logger: Logger
     private let debugLogger: ContextualLogger
     private let configuration: Configuration
-    private let urlSession: URLSession
     private let latestReleaseURL: URL
     private var latestRelease: Release?
     private let semaphore: DispatchSemaphore
@@ -26,14 +30,8 @@ final class UpdateChecker {
         self.logger = logger
         debugLogger = logger.contextualized(with: "update-check")
         self.configuration = configuration
-        let config = URLSessionConfiguration.ephemeral
-        urlSession = URLSession(configuration: config)
         latestReleaseURL = URL(string: "https://github.com/agoodkind/periphery/releases/latest")!
         semaphore = DispatchSemaphore(value: 0)
-    }
-
-    deinit {
-        urlSession.invalidateAndCancel()
     }
 
     func run() {
@@ -45,7 +43,7 @@ final class UpdateChecker {
         var urlRequest = URLRequest(url: latestReleaseURL)
         urlRequest.httpMethod = "HEAD"
 
-        let task = urlSession.dataTask(with: urlRequest) { [weak self] _, response, error in
+        let task = Self.urlSession.dataTask(with: urlRequest) { [weak self] _, response, error in
             guard let self else { return }
 
             if let error {
@@ -101,8 +99,7 @@ final class UpdateChecker {
 
         debugLogger.debug("latest: \(latestVersion)")
 
-        guard PeripheryVersion != "development" else { return }
-        guard latestVersion.isVersion(greaterThan: PeripheryVersion) else { return }
+        guard PeripheryVersion != "development", latestVersion.isVersion(greaterThan: PeripheryVersion) else { return }
 
         logger.info(logger.colorize("\nUpdate Available!", .boldGreen))
         let boldLatestVersion = logger.colorize(latestVersion, .bold)

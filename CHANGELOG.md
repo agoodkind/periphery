@@ -4,6 +4,8 @@ GitHub automatically generates release notes for new versions in [Releases](http
 
 ## Unreleased
 
+- Fix a crash on Linux after a scan finishes. Foundation could abort the process when Periphery closed the network session for its update check.
+
 ## 3.9.3-agoodkind.1 (2026-10-29)
 
 - Discover standalone Swift protocol buffer targets during Bazel scans and retain their generated compatibility checks. The discovery work builds on an implementation by Ian Leitch.
