@@ -154,7 +154,7 @@ final class Fixture {
 
     func seed() throws -> Checkout {
         let checkout = try clone("seed")
-        let sources = checkout.directory.appendingPathComponent("Sources/Frontend", isDirectory: true)
+        let sources = checkout.directory.appendingPathComponent("Sources/Shared", isDirectory: true)
         let scripts = checkout.directory.appendingPathComponent("scripts", isDirectory: true)
         try files.createDirectory(at: sources, withIntermediateDirectories: true)
         try files.createDirectory(at: scripts, withIntermediateDirectories: true)
