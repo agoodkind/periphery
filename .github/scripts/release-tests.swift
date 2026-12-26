@@ -615,11 +615,11 @@ struct HomebrewTap {
     }
 
     func formula(_ fixture: Fixture) throws -> String {
-        try run("git", ["--git-dir", origin.path, "show", "refs/heads/main:Formula/periphery.rb"], at: fixture.root)
+        try run("git", ["--git-dir", origin.path, "show", "refs/heads/periphery-release:Formula/periphery.rb"], at: fixture.root)
     }
 
     func head(_ fixture: Fixture) throws -> String {
-        try run("git", ["--git-dir", origin.path, "rev-parse", "refs/heads/main"], at: fixture.root)
+        try run("git", ["--git-dir", origin.path, "rev-parse", "refs/heads/periphery-release"], at: fixture.root)
     }
 
     func expectFormula(_ fixture: Fixture, version: String, digest: String) throws {
@@ -630,7 +630,7 @@ struct HomebrewTap {
         try expect(pushed.contains("\n  url \"\(downloadURL)\"\n"), "The pushed Homebrew formula must download \(archiveName)")
         try expect(pushed.contains("\n  sha256 \"\(digest)\"\n"), "The pushed Homebrew formula must contain the archive checksum")
         try run("git", ["--git-dir", origin.path, "-c", "gpg.format=ssh", "-c", "gpg.ssh.allowedSignersFile=\(allowedSigners.path)",
-                        "verify-commit", "refs/heads/main"], at: fixture.root)
+                        "verify-commit", "refs/heads/periphery-release"], at: fixture.root)
     }
 }
 
