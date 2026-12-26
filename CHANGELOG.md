@@ -29,6 +29,7 @@ This release includes [Outskirts](https://github.com/tiny-earth-moon/outskirts) 
 ##### Bug Fixes
 
 - Do not send the number of lines of code in the project to `api.periphery.pro`.
+- Fix a crash on Linux after a scan finishes. Foundation could abort the process when Periphery closed the network session for its update check.
 - Fix many false positives and crashes in property wrappers, macros, protocol conformances, parameters, and deeply nested code.
 
 ## 3.9.3-agoodkind.1 (2026-10-29)

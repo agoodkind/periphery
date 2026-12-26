@@ -894,7 +894,10 @@ struct ReleaseContext {
             return
         }
         try run("git", ["commit", "-S", "-m", "Update Periphery to \(version)"], at: tap)
-        try run("git", ["push", "origin", "HEAD:main"], at: tap)
+        // GitHub cannot verify a deploy key signature, and the tap requires
+        // verified commits on main. A workflow in the tap commits the formula
+        // from this branch to main with a GitHub signature.
+        try run("git", ["push", "--force", "origin", "HEAD:refs/heads/periphery-release"], at: tap)
     }
 }
 
