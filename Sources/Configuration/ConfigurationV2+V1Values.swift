@@ -42,6 +42,11 @@ extension ProjectSectionV2 {
         case .packageManifest: packageManifest
         case .includeLocalPackages: includeLocalPackages
         case .genericConfig: genericConfig
+        case .bazel: bazel
+        case .bazelFilter: bazelFilter
+        case .bazelQuery: bazelQuery
+        case .bazelIndexStore: bazelIndexStore
+        case .bazelCheckVisibility: bazelCheckVisibility
         }
     }
 }

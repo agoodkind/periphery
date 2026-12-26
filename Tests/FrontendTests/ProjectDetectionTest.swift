@@ -58,6 +58,17 @@ final class ProjectDetectionTest: XCTestCase {
         }
     }
 
+    func testBazelModeWinsOverThePackageManifest() throws {
+        try write("MODULE.bazel")
+        try write("Package.swift")
+        let configuration = Configuration()
+        configuration.bazel = true
+
+        guard case .bazel = try makeProject(configuration).kind else {
+            return XCTFail("Expected a Bazel project")
+        }
+    }
+
     // MARK: - Private
 
     private func write(_ name: String) throws {

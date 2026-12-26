@@ -399,7 +399,7 @@ final class ConfigurationLoadTest: XCTestCase {
     func testDefaultLookupPrefersPeripheryFile() throws {
         try withCurrentDirectory {
             try "strict: true\n".write(toFile: ".periphery.yml", atomically: true, encoding: .utf8)
-            try "retain_public: true\n".write(toFile: ".periphery.yml", atomically: true, encoding: .utf8)
+            try "retain_public: true\n".write(toFile: ".outskirts.yml", atomically: true, encoding: .utf8)
             let configuration = Configuration()
             try configuration.load(from: nil) { _ in }
             XCTAssertTrue(configuration.strict)
@@ -407,9 +407,9 @@ final class ConfigurationLoadTest: XCTestCase {
         }
     }
 
-    func testDefaultLookupStillReadsPeripheryFile() throws {
+    func testDefaultLookupStillReadsOutskirtsFile() throws {
         try withCurrentDirectory {
-            try "retain_public: true\n".write(toFile: ".periphery.yml", atomically: true, encoding: .utf8)
+            try "retain_public: true\n".write(toFile: ".outskirts.yml", atomically: true, encoding: .utf8)
             let configuration = Configuration()
             try configuration.load(from: nil) { _ in }
             XCTAssertTrue(configuration.retainPublic)

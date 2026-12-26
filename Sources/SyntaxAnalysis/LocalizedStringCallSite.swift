@@ -54,7 +54,10 @@ public struct LocalizedStringUnresolvedKey: Hashable {
     public enum BundleScope: Hashable {
         /// `bundle: .module`: only the catalogues of the calling module.
         case module
-        /// Any other or no bundle argument: the bundle cannot be determined, every catalogue may hold the key.
+        /// `bundle: .main`, or a lookup without a bundle argument: the catalogues of the app, not those that a Swift
+        /// package target declares as resources of its own bundle.
+        case main
+        /// Any other bundle argument, or a key passed on without its lookup: every catalogue may hold the key.
         case unknown
     }
 

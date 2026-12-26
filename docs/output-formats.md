@@ -1,5 +1,5 @@
 ---
-description: Every periphery output format, from Xcode warnings to JSON, a versioned JSON for tools, CSV, Checkstyle, GitHub, GitLab Code Quality, Code Climate, SARIF and a compact report for coding agents, with their path rules.
+description: Every Periphery output format, from Xcode warnings to JSON, a versioned JSON for tools, CSV, Checkstyle, GitHub, GitLab Code Quality, Code Climate, SARIF and a compact report for coding agents, with their path rules.
 ---
 
 # Output formats

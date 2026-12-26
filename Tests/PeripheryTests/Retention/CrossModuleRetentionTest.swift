@@ -1,3 +1,4 @@
+import Configuration
 import SystemPackage
 @testable import TestShared
 
@@ -5,9 +6,8 @@ final class CrossModuleRetentionTest: SPMSourceGraphTestCase {
     override static func setUp() {
         super.setUp()
 
-        let configuration = Configuration()
-        build(projectPath: FixturesProjectPath, configuration: configuration)
-        index(configuration: configuration)
+        build(projectPath: FixturesProjectPath)
+        index(configuration: Configuration())
     }
 
     func testCrossModuleInheritanceWithSameName() {

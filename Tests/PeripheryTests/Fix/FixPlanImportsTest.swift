@@ -42,12 +42,7 @@ final class FixPlanImportsTest: XCTestCase {
     }
 
     private func git(_ arguments: String...) throws {
-        let output = try runCapturingOutput(
-            URL(fileURLWithPath: "/usr/bin/env"),
-            ["git", "-C", root.string, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"] + arguments,
-            outputDirectory: directory
-        )
-        XCTAssertEqual(output.status, 0, "git \(arguments.joined(separator: " ")): \(String(bytes: output.stderr, encoding: .utf8) ?? "?")")
+        try TestGit.run(arguments, in: root)
     }
 
     private func commitAll() throws -> WorkingTreeState {

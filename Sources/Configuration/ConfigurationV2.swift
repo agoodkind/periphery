@@ -211,6 +211,11 @@ struct ProjectSectionV2: Codable, Equatable, Sendable {
     var packageManifest: String?
     var includeLocalPackages: [String]?
     var genericConfig: String?
+    var bazel: Bool?
+    var bazelFilter: String?
+    var bazelQuery: String?
+    var bazelIndexStore: String?
+    var bazelCheckVisibility: Bool?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case path
@@ -220,6 +225,11 @@ struct ProjectSectionV2: Codable, Equatable, Sendable {
         case packageManifest = "package_manifest"
         case includeLocalPackages = "include_local_packages"
         case genericConfig = "generic_config"
+        case bazel
+        case bazelFilter = "bazel_filter"
+        case bazelQuery = "bazel_query"
+        case bazelIndexStore = "bazel_index_store"
+        case bazelCheckVisibility = "bazel_check_visibility"
     }
 }
 

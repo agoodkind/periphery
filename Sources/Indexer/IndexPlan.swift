@@ -12,6 +12,8 @@ public struct IndexPlan {
     /// The modules owning each String Catalog, for the project drivers that know the target membership of resources.
     /// A catalogue without an entry has an unknown owner.
     public let xcStringsModules: [FilePath: Set<String>]
+    /// The catalogues that Swift package targets declare as resources of their own bundles.
+    public let nonMainBundleCatalogs: Set<FilePath>
     public let expectedSourceFiles: [String: Set<FilePath>]
     /// The module and platforms of the targets of `expectedSourceFiles`, for `strict_index_coverage`; a target
     /// without an entry is covered by index data of any module and platform for its files.
@@ -42,6 +44,7 @@ public struct IndexPlan {
         xcMappingModelPaths: Set<FilePath> = [],
         xcStringsPaths: Set<FilePath> = [],
         xcStringsModules: [FilePath: Set<String>] = [:],
+        nonMainBundleCatalogs: Set<FilePath> = [],
         expectedSourceFiles: [String: Set<FilePath>] = [:],
         coverageTargets: [String: CoverageTarget] = [:],
         unreadableUnits: [String] = [],
@@ -59,6 +62,7 @@ public struct IndexPlan {
         self.xcMappingModelPaths = xcMappingModelPaths
         self.xcStringsPaths = xcStringsPaths
         self.xcStringsModules = xcStringsModules
+        self.nonMainBundleCatalogs = nonMainBundleCatalogs
         self.expectedSourceFiles = expectedSourceFiles
         self.coverageTargets = coverageTargets
         self.unreadableUnits = unreadableUnits

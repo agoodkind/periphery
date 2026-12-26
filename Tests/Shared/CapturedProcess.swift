@@ -2,15 +2,15 @@ import Foundation
 import XCTest
 
 /// The exit status and the full standard output and error of a finished process.
-public struct CapturedProcessOutput {
-    public let status: Int32
-    public let stdout: Data
-    public let stderr: Data
+struct CapturedProcessOutput {
+    let status: Int32
+    let stdout: Data
+    let stderr: Data
 }
 
 /// Runs `executableURL` to completion, capturing stdout and stderr through files in `outputDirectory` (pipes could fill up and block the child).
 /// With a `timeout`, the process is killed and the test fails once it has elapsed.
-public func runCapturingOutput(
+func runCapturingOutput(
     _ executableURL: URL,
     _ arguments: [String],
     currentDirectoryURL: URL? = nil,

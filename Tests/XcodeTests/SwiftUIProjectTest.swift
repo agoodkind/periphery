@@ -7,6 +7,7 @@ final class SwiftUIProjectTest: XcodeSourceGraphTestCase {
 
         let configuration = Configuration()
         configuration.schemes = ["SwiftUIProject"]
+        configuration.retainRuntimeLocalizedKeys = false
 
         build(projectPath: SwiftUIProjectPath, configuration: configuration)
         index(configuration: configuration)

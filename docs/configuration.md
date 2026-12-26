@@ -8,7 +8,7 @@ Once you have settled on the options your project needs, keep them in a YAML con
 
 ## The configuration file
 
-periphery reads `.periphery.yml` at the project root (`--project-root`, the current directory by default). Failing that, it reads `.periphery.yaml`, then `.periphery.yml`, then `.periphery.yaml`, so existing projects keep working unchanged. Only one file is read: the first of these that exists. `--config <file>` points to another file; a relative path is resolved from `--project-root`.
+Periphery reads `.periphery.yml` at the project root (`--project-root`, the current directory by default). Failing that, it reads `.periphery.yaml`, then `.periphery.yml`, then `.periphery.yaml`, so existing projects keep working unchanged. Only one file is read: the first of these that exists. `--config <file>` points to another file; a relative path is resolved from `--project-root`.
 
 Every key is the name of a scan option in `snake_case`, e.g. `--retain-public` is `retain_public`. The [options reference](options.md) lists every key with its type and default.
 
@@ -61,14 +61,14 @@ The outputs are unchanged: results keep their annotation names (`hints`, SARIF `
 
 ## Build arguments
 
-`build_arguments` (or the arguments after `--`) and `xcode_list_arguments` are appended to the `xcodebuild` command, which keeps the last occurrence of most options. periphery builds an Xcode project into its own cache folder and reads the index store from there, so the scan stops with an error naming the argument when one of them would move the build elsewhere:
+`build_arguments` (or the arguments after `--`) and `xcode_list_arguments` are appended to the `xcodebuild` command, which keeps the last occurrence of most options. Periphery builds an Xcode project into its own cache folder and reads the index store from there, so the scan stops with an error naming the argument when one of them would move the build elsewhere:
 
 - the options `-derivedDataPath`, `-archivePath`, `-exportPath`, `-resultBundlePath`, `-resultStreamPath`, `-testProductsPath`, `-clonedSourcePackagesDirPath`, `-packageCachePath`, `-localizationPath`, and the user defaults `-IDECustomDerivedDataLocation`, `-IDECustomBuildProductsPath`, `-IDECustomIntermediatesPath`, `-IDECustomBuildLocationType` and `-IDEBuildLocationStyle`, in any case, with one or two dashes, followed by their value or by `=value`;
 - the build settings `SYMROOT`, `OBJROOT`, `DSTROOT`, `BUILD_DIR`, `BUILD_ROOT`, `CONFIGURATION_BUILD_DIR`, `CONFIGURATION_TEMP_DIR`, `TARGET_BUILD_DIR`, `TARGET_TEMP_DIR`, `PROJECT_TEMP_DIR`, `PROJECT_TEMP_ROOT`, `SHARED_PRECOMPS_DIR`, `MODULE_CACHE_DIR` and `INDEX_DATA_STORE_DIR`, given as `KEY=value`, including a conditional `KEY[sdk=…]=value`.
 
-Since 3.35.0, periphery passes `-enableCodeCoverage NO` to its Xcode builds: code coverage does not change the analysis, and schemes that differ on this setting recompile the targets they share at every scan. To keep coverage on, give `-enableCodeCoverage` and `YES` in `build_arguments`: `xcodebuild` refuses this option twice, so periphery then leaves out its own.
+Since 3.35.0, Periphery passes `-enableCodeCoverage NO` to its Xcode builds: code coverage does not change the analysis, and schemes that differ on this setting recompile the targets they share at every scan. To keep coverage on, give `-enableCodeCoverage` and `YES` in `build_arguments`: `xcodebuild` refuses this option twice, so Periphery then leaves out its own.
 
-Every other argument is passed unchanged. To build somewhere else, build the project yourself and scan its index store with `--skip-build --index-store-path <path>`, as in [Continuous integration: Reusing the build](ci.md#reusing-the-build). With Swift Package Manager, `--scratch-path` and the other location options of `swift build` remain accepted: periphery reads the index store from where they place it.
+Every other argument is passed unchanged. To build somewhere else, build the project yourself and scan its index store with `--skip-build --index-store-path <path>`, as in [Continuous integration: Reusing the build](ci.md#reusing-the-build). With Swift Package Manager, `--scratch-path` and the other location options of `swift build` remain accepted: Periphery reads the index store from where they place it.
 
 ## Validation
 
@@ -110,7 +110,7 @@ periphery config check --check-project --exit-codes v2
 
 ## The 4.0 preview switch
 
-`--preview 4.0` (`preview: "4.0"`) is a switch that gives the settings you leave out their planned 4.0 defaults. It is planned and may change; `4.0` is the only value. A setting you give, on the command line or in the file, keeps its value. The details are in [Migrating to 4.0](migrating-to-4.0.md#try-all-of-40-at-once).
+`--preview 4.0` (`preview: "4.0"`) is a switch that gives the settings you leave out their planned 4.0 defaults. It is planned and may change; `4.0` is the only value. A setting you give, on the command line or in the file, keeps its value.
 
 ```yaml
 preview: "4.0"

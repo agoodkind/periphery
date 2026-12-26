@@ -2,9 +2,9 @@ import Foundation
 
 enum FixtureTrailingIgnoreEnum {
     case used
-    case trailingIgnored // periphery:ignore
+    case trailingIgnored // outskirts:ignore
     case trailingControl
-    case multiIgnoredA, multiIgnoredB // periphery:ignore
+    case multiIgnoredA, multiIgnoredB // outskirts:ignore
     case multiControl
 }
 

@@ -44,7 +44,7 @@ final class TestOnlyResultFormatTest: XCTestCase {
         let result = try XCTUnwrap((run["results"] as? [[String: Any]])?.first)
 
         XCTAssertEqual(result["ruleId"] as? String, "testOnly")
-        XCTAssertTrue(SarifFormatter.rules.contains { $0.id == "testOnly" && $0.help == "analysis/#test-only-declarations" })
+        XCTAssertTrue(SarifFormatter.rules.contains { $0.id == "testOnly" && $0.help == "analysis.md#test-only-declarations" })
     }
 
     func testEveryFormat_rendersTheResult() throws {

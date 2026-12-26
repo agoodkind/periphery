@@ -360,6 +360,7 @@ extension SPMProjectDriver: ProjectDriver {
         let xibPaths = projectFiles(of: .interfaceBuilder, from: description)
         let xcDataModelPaths = projectFiles(of: .xcDataModel, from: description)
         let xcStringsPaths = projectFiles(of: .xcStrings, from: description)
+        let xcStringsModules = projectFileModules(of: .xcStrings, from: description)
         let expectedSourceFiles = expectedSourceFiles(from: description, excluding: excludedTargets.mapSet(\.name))
         let collector = SourceFileCollector(
             indexStorePaths: indexStorePaths,
@@ -383,7 +384,8 @@ extension SPMProjectDriver: ProjectDriver {
             xibPaths: xibPaths,
             xcDataModelPaths: xcDataModelPaths,
             xcStringsPaths: xcStringsPaths,
-            xcStringsModules: projectFileModules(of: .xcStrings, from: description),
+            xcStringsModules: xcStringsModules,
+            nonMainBundleCatalogs: nonMainBundleCatalogs(from: description, catalogs: xcStringsModules),
             expectedSourceFiles: expectedSourceFiles,
             coverageTargets: configuration.strictIndexCoverage ? try coverageTargets(of: description.targets.filter { expectedSourceFiles.keys.contains($0.name) }) : [:],
             unreadableUnits: unreadableUnits,
@@ -394,6 +396,23 @@ extension SPMProjectDriver: ProjectDriver {
     }
 
     // MARK: - Private
+
+    /// The catalogues that every target holding them declares in its `resources`: SwiftPM copies them to the bundle of
+    /// the target, not to the main bundle.
+    private func nonMainBundleCatalogs(from description: PackageDescription, catalogs: [FilePath: Set<String>]) -> Set<FilePath> {
+        var separateCatalogs = Set(catalogs.keys)
+        for target in description.targets {
+            let targetPath = pkg.path.appending(target.path).lexicallyNormalized()
+            let resources = Set((target.resources ?? []).map { resource in
+                let path = FilePath(resource.path)
+                return (path.isAbsolute ? path : targetPath.appending(resource.path)).lexicallyNormalized()
+            })
+            for (path, modules) in catalogs where modules.contains(target.moduleName) && !resources.contains(path.lexicallyNormalized()) {
+                separateCatalogs.remove(path)
+            }
+        }
+        return separateCatalogs.mapSet { $0.lexicallyNormalized() }
+    }
 
     /// Every target is expected on the platform the package is built for: the platform of a `--triple` build argument,
     /// else the host; any platform with `--swift-sdk` or a triple of an unknown system, whose platform is not known

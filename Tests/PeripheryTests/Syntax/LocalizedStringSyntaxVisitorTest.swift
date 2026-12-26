@@ -404,7 +404,7 @@ final class LocalizedStringSyntaxVisitorTest: XCTestCase {
 
         let keys = visitor.unresolvedKeys.map { "\($0.prefix)|\($0.bundleScope)" }
         XCTAssertEqual(keys, [
-            "|unknown", "settings.|module", "row.|unknown", "menu.|module", "|unknown", "|unknown", "|module",
+            "|main", "settings.|module", "row.|main", "menu.|module", "|unknown", "|unknown", "|module",
         ])
         XCTAssertTrue(visitor.usedStringKeys.contains("known_key"))
     }
@@ -421,7 +421,7 @@ final class LocalizedStringSyntaxVisitorTest: XCTestCase {
 
         let keys = visitor.unresolvedKeys.map { "\($0.prefix)|\($0.bundleScope)|\($0.line)" }
         XCTAssertEqual(keys, [
-            "|unknown|1", "|unknown|2", "|unknown|3", "|unknown|4", "|unknown|5", "|module|6",
+            "|main|1", "|unknown|2", "|unknown|3", "|main|4", "|main|5", "|module|6",
         ])
     }
 

@@ -163,6 +163,28 @@
         "generic_config": {
           "description": "Project configuration file for other build systems. Format 1: 'generic_project_config'.",
           "type": "string"
+        },
+        "bazel": {
+          "description": "Scan a Bazel project. Format 1: 'bazel'.",
+          "type": "boolean",
+          "default": false
+        },
+        "bazel_filter": {
+          "description": "Filter pattern applied to the Bazel top-level targets query. Format 1: 'bazel_filter'.",
+          "type": "string"
+        },
+        "bazel_query": {
+          "description": "Query expression used for the Bazel top-level targets, instead of the default query and bazel_filter. Format 1: 'bazel_query'.",
+          "type": "string"
+        },
+        "bazel_index_store": {
+          "description": "Path to a global index store populated by Bazel, used instead of the individual module stores. Format 1: 'bazel_index_store'.",
+          "type": "string"
+        },
+        "bazel_check_visibility": {
+          "description": "Enable Bazel visibility checking. Format 1: 'bazel_check_visibility'.",
+          "type": "boolean",
+          "default": false
         }
       }
     },
@@ -515,7 +537,7 @@
         "runtime_localized_keys": {
           "description": "Retain every key that a localized string key built at runtime without a literal prefix may look up. Format 1: 'retain_runtime_localized_keys'.",
           "type": "boolean",
-          "default": false
+          "default": true
         }
       }
     },

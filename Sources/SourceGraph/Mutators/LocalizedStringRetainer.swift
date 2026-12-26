@@ -6,7 +6,8 @@ import Shared
 ///
 /// A key built at runtime retains the catalogue keys starting with its literal prefix (every key without a prefix, only
 /// with `retain_runtime_localized_keys`):
-/// in the catalogues of the calling module for a `bundle: .module` lookup, in every catalogue otherwise. A catalogue
+/// in the catalogues of the calling module for a `bundle: .module` lookup, in those of the main bundle for a lookup
+/// without a bundle, in every catalogue otherwise. A catalogue
 /// with an unknown owning module is matched against the runtime keys of every module.
 ///
 /// A key built at runtime without a literal prefix usually comes from a literal held next to the lookup, e.g.
@@ -43,7 +44,10 @@ final class LocalizedStringRetainer: SourceGraphMutator {
 
         for declaration in graph.declarations(ofKind: .localizedString) {
             let key = declaration.name
-            let owners = declaration.location.file.modules
+            let file = declaration.location.file
+            // A catalogue without a known owner may belong to any bundle.
+            let isInMainBundle = !file.modules.isEmpty && !graph.nonMainBundleCatalogs.contains(file.path.lexicallyNormalized())
+            let owners = isInMainBundle ? file.modules.union([SourceGraph.mainBundleScope]) : file.modules
 
             guard all.matches(key, owners: owners) else { continue }
 

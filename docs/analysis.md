@@ -1,12 +1,12 @@
 ---
-description: Every kind of result periphery reports, from unused declarations to Metal functions, with a before and after example for each and the option that enables it.
+description: Every kind of result Periphery reports, from unused declarations to Metal functions, with a before and after example for each and the option that enables it.
 ---
 
 # Analysis
 
-periphery reports the _declarations_ that lie beyond every entry point of your project. A declaration is a `class`, `struct`, `protocol`, `function`, `property`, `constructor`, `enum`, `typealias`, `associatedtype` and so on. periphery builds your project to produce the index store, turns it into a graph of what refers to what, marks the entry points (see [Framework conventions and retention](framework-conventions.md)), then walks the graph from those roots: whatever the walk never reaches is reported.
+Periphery reports the _declarations_ that lie beyond every entry point of your project. A declaration is a `class`, `struct`, `protocol`, `function`, `property`, `constructor`, `enum`, `typealias`, `associatedtype` and so on. Periphery builds your project to produce the index store, turns it into a graph of what refers to what, marks the entry points (see [Framework conventions and retention](framework-conventions.md)), then walks the graph from those roots: whatever the walk never reaches is reported.
 
-Beyond simple unreferenced declarations, periphery can find more subtle cases, described below. Most analyses run by default; a few are opt-in, because they are newer, noisier or only useful to some projects. Each opt-in section says how to enable it. Every option is listed in the [options reference](options.md).
+Beyond simple unreferenced declarations, Periphery can find more subtle cases, described below. Most analyses run by default; a few are opt-in, because they are newer, noisier or only useful to some projects. Each opt-in section says how to enable it. Every option is listed in the [options reference](options.md).
 
 ## Result kinds
 
@@ -63,7 +63,7 @@ A stored instance property of type `Void` initialized by a call, such as `privat
 
 ## Function parameters
 
-periphery finds unused function parameters. Parameters of protocol requirements and of overridden methods are handled with care, as explained below.
+Periphery finds unused function parameters. Parameters of protocol requirements and of overridden methods are handled with care, as explained below.
 
 Before:
 
@@ -200,7 +200,7 @@ struct Tagged<Tag> {
 
 ## Redundant protocols
 
-A protocol that is conformed to by an object is not truly used unless it is also used as an existential type, or to specialize a generic method or class. periphery identifies such redundant protocols, whether one or several types conform to them. The result is `redundantProtocol`, and each conformance is listed as a related location (`Redundant protocol conformance 'MyProtocol'`).
+A protocol that is conformed to by an object is not truly used unless it is also used as an existential type, or to specialize a generic method or class. Periphery identifies such redundant protocols, whether one or several types conform to them. The result is `redundantProtocol`, and each conformance is listed as a related location (`Redundant protocol conformance 'MyProtocol'`).
 
 Before:
 
@@ -279,11 +279,11 @@ let myClass = MyClass()
 myClass.perform()
 ```
 
-Here `MyProtocol` is itself used and cannot be removed. However, since `unusedProperty` is never called on `MyConformingClass`, periphery can tell that the declaration of `unusedProperty` in `MyProtocol` is unused too, and can be removed along with its implementation.
+Here `MyProtocol` is itself used and cannot be removed. However, since `unusedProperty` is never called on `MyConformingClass`, Periphery can tell that the declaration of `unusedProperty` in `MyProtocol` is unused too, and can be removed along with its implementation.
 
 ## Enumerations
 
-Along with unused enumerations, periphery identifies individual unused enum cases.
+Along with unused enumerations, Periphery identifies individual unused enum cases.
 
 Before:
 
@@ -348,7 +348,7 @@ class MyClass {
 Sometimes this is intended, for example a property that keeps an object alive. You then have a few options:
 
 - Retain individual properties with [comment commands](comment-commands.md).
-- Retain all assign-only properties of some types with [`--retain-assign-only-property-types`](options.md). The types must match their exact use in the property declaration (without the optional question mark), e.g. `String`, `[String]`, `Set<String>`. periphery cannot resolve inferred property types, so you may need to add explicit type annotations to your properties.
+- Retain all assign-only properties of some types with [`--retain-assign-only-property-types`](options.md). The types must match their exact use in the property declaration (without the optional question mark), e.g. `String`, `[String]`, `Set<String>`. Periphery cannot resolve inferred property types, so you may need to add explicit type annotations to your properties.
 - Disable the analysis entirely with [`--retain-assign-only-properties`](options.md).
 
 ```swift
@@ -575,7 +575,7 @@ The index store has no record of an extension without members or conformances, s
 
 ## Unused imports
 
-periphery reports imports of scanned modules that a file does not use, as `unused` results of kind `module`. The analysis can be turned off with [`--disable-unused-import-analysis`](options.md) (`disable_unused_import_analysis: true`), and modules kept with [`--retain-unused-imported-modules`](options.md) (`retain_unused_imported_modules`).
+Periphery reports imports of scanned modules that a file does not use, as `unused` results of kind `module`. The analysis can be turned off with [`--disable-unused-import-analysis`](options.md) (`disable_unused_import_analysis: true`), and modules kept with [`--retain-unused-imported-modules`](options.md) (`retain_unused_imported_modules`).
 
 Before:
 
@@ -594,7 +594,7 @@ import CoreKit
 let store = CoreKit.Store()
 ```
 
-periphery can only detect unused imports of targets it has scanned. It cannot detect unused imports of other targets, because their Swift source files are unavailable and uses of `@_exported` cannot be observed. `@_exported` changes the public interface of a target, so that the declarations it exports are no longer necessarily declared by the imported target. For example, `Foundation` exports `Dispatch`, among others: if a file imports `Foundation` and references `DispatchQueue` but no other declaration of `Foundation`, the `Foundation` import cannot be removed, as it would also make `DispatchQueue` unavailable. To avoid false positives, periphery therefore only detects unused imports of the targets it has scanned, unless system imports are enabled.
+Periphery can only detect unused imports of targets it has scanned. It cannot detect unused imports of other targets, because their Swift source files are unavailable and uses of `@_exported` cannot be observed. `@_exported` changes the public interface of a target, so that the declarations it exports are no longer necessarily declared by the imported target. For example, `Foundation` exports `Dispatch`, among others: if a file imports `Foundation` and references `DispatchQueue` but no other declaration of `Foundation`, the `Foundation` import cannot be removed, as it would also make `DispatchQueue` unavailable. To avoid false positives, Periphery therefore only detects unused imports of the targets it has scanned, unless system imports are enabled.
 
 ### System framework imports
 
@@ -628,7 +628,7 @@ Limitations: uses that leave no reference in the index store are invisible, such
 
 ### Mixed Swift and Objective-C targets
 
-periphery will likely produce false positives for targets with mixed Swift and Objective-C, as it cannot scan the Objective-C files. For projects with a significant amount of Objective-C, disable unused import detection with `--disable-unused-import-analysis` (`disable_unused_import_analysis: true`), or exclude the mixed language targets from the results (see [Excluding results](excluding-files.md#excluding-results)).
+Periphery will likely produce false positives for targets with mixed Swift and Objective-C, as it cannot scan the Objective-C files. For projects with a significant amount of Objective-C, disable unused import detection with `--disable-unused-import-analysis` (`disable_unused_import_analysis: true`), or exclude the mixed language targets from the results (see [Excluding results](excluding-files.md#excluding-results)).
 
 ```yaml
 disable_unused_import_analysis: true
@@ -665,7 +665,7 @@ let theme = Theme()
 
 Enabled by default; [`--disable-unused-localized-string-analysis`](options.md) (`disable_unused_localized_string_analysis: true`) turns it off.
 
-periphery identifies unused keys of String Catalog (`.xcstrings`) files, reported as `unused` results of kind `localized_string`. Catalogues are discovered from Xcode target resources (including synchronized folders), SwiftPM target `resources` and the `xcstrings` key of a generic project configuration (see [Getting started](getting-started.md)).
+Periphery identifies unused keys of String Catalog (`.xcstrings`) files, reported as `unused` results of kind `localized_string`. Catalogues are discovered from Xcode target resources (including synchronized folders), SwiftPM target `resources` and the `xcstrings` key of a generic project configuration (see [Getting started](getting-started.md)).
 
 Before, with a catalogue that holds `welcome.title` and `welcome.subtitle`:
 
@@ -697,13 +697,15 @@ Any other literal is a key when the index store records its conversion to one of
 
 ### Generated symbols
 
-Keys referenced through the symbols Xcode 26+ generates for a catalogue (`STRING_CATALOG_GENERATE_SYMBOLS`, e.g. `Text(.settingsTitle)` or `String(localized: .itemCount(3))`) are detected: periphery reads the generated `GeneratedStringSymbols_<Table>.swift` files (even inside `index_exclude` build directories) to map each symbol to its key, and a key is used when its symbol is referenced. When a referenced symbol cannot be mapped (e.g. its generated file was deleted after the build), a warning names it and its key is only considered used if a string literal references it, as without generated symbols; no catalogue is retained as a whole.
+Keys referenced through the symbols Xcode 26+ generates for a catalogue (`STRING_CATALOG_GENERATE_SYMBOLS`, e.g. `Text(.settingsTitle)` or `String(localized: .itemCount(3))`) are detected: Periphery reads the generated `GeneratedStringSymbols_<Table>.swift` files (even inside `index_exclude` build directories) to map each symbol to its key, and a key is used when its symbol is referenced. Sometimes Periphery cannot match a symbol to its key, for example after someone deletes the generated file. Periphery then prints a warning and retains every key of the module that generates the symbol. With `--no-retain-runtime-localized-keys`, it retains only the keys that a string literal uses.
 
 ### Keys built at runtime
 
-A key built at runtime and passed to `NSLocalizedString`, `Bundle.localizedString(forKey:)`, `LocalizedStringKey(_:)`, `LocalizedStringResource(_:)` or `String.LocalizationValue(_:)` (a variable, a concatenation, an interpolation passed to a plain `String` key, or a ternary with a non-literal branch) cannot be matched to a catalogue key. Instead of reporting the keys it may look up, periphery retains the catalogue keys starting with its literal prefix: `NSLocalizedString("settings." + name, comment: "")` and `NSLocalizedString("settings.\(name)", comment: "")` retain `settings.*`. With `bundle: .module` (or `Bundle.module.localizedString(forKey:)`), only the catalogues of the calling module are affected; with any other bundle, every catalogue is. Catalogue ownership comes from SwiftPM target membership; catalogues of other project types have no known owner and are matched against the runtime keys of every module. `--verbose` lists each runtime key call site.
+A key built at runtime and passed to `NSLocalizedString`, `Bundle.localizedString(forKey:)`, `LocalizedStringKey(_:)`, `LocalizedStringResource(_:)` or `String.LocalizationValue(_:)` (a variable, a concatenation, an interpolation passed to a plain `String` key, or a ternary with a non-literal branch) cannot be matched to a catalogue key. Instead of reporting the keys it may look up, Periphery retains the catalogue keys starting with its literal prefix: `NSLocalizedString("settings." + name, comment: "")` and `NSLocalizedString("settings.\(name)", comment: "")` retain `settings.*`. With `bundle: .module` (or `Bundle.module.localizedString(forKey:)`), Periphery applies this rule only to the catalogues of the calling module. Without a bundle, or with `Bundle.main`, it leaves out the catalogues that a Swift package target declares as resources, because SwiftPM copies them to a separate bundle. With any other bundle, it applies the rule to every catalogue. The targets of the Swift package or Xcode project determine which module owns a catalogue. Other project types do not give an owner, so Periphery compares their catalogues with the runtime keys of every module. `--verbose` lists each runtime key call site.
 
-A key without a literal prefix (e.g. a central helper such as `String(localized: String.LocalizationValue(key))`) may be any key. Its keys usually come from literals held next to the lookup (e.g. `let keys = ["title", "subtitle"]` looked up in a loop), so every string literal of the source file of the lookup that equals a catalogue key, after decoding escapes and without interpolation, marks that key as used; literals of other files (even of the same module), comments and the other keys are not considered. A warning names each such call site, and the keys it looks up are reported unless they are referenced elsewhere or declared with `localized_string_key_patterns`. The [`--retain-runtime-localized-keys`](options.md) option (`retain_runtime_localized_keys: true`, disabled by default) instead retains every key of the catalogues such a lookup may reach, which hides every unused key of these catalogues.
+A key without a literal prefix (e.g. a central helper such as `String(localized: String.LocalizationValue(key))`) may be any key. Periphery retains every key of the catalogues that such a lookup searches, and prints a warning. Unused keys in those catalogues stay hidden.
+
+Use [`--no-retain-runtime-localized-keys`](options.md) (`retain_runtime_localized_keys: false`) to report more keys. Periphery then retains only the keys that equal a string literal in the file of the lookup, and prints a warning for each call site. It may report keys that the lookup uses, so declare those with `localized_string_key_patterns`.
 
 ### Excluding catalogues
 
@@ -731,7 +733,7 @@ localized_string_key_patterns:
 Codebases that pass keys around as plain `String` values (e.g. `titleKey: String`, a `switch` returning a `String` key, tuples) can enable [`--localized-string-key-literal-match`](options.md) (`localized_string_key_literal_match: true`, disabled by default). Any string literal in the source whose value, after decoding escapes, equals a catalogue key then marks that key as used, whatever its type or position. Literals with interpolation are not considered, and test targets are skipped when `--exclude-tests` is set.
 
 > [!WARNING]
-> Matching is by value only, so an incidental literal (e.g. `"title"`, `"OK"`) that happens to equal a dead key hides it. Prefer typing keys as `LocalizedStringResource` (or `LocalizedStringKey`), which periphery detects precisely, and reserve this option for code that cannot be migrated.
+> Matching is by value only, so an incidental literal (e.g. `"title"`, `"OK"`) that happens to equal a dead key hides it. Prefer typing keys as `LocalizedStringResource` (or `LocalizedStringKey`), which Periphery detects precisely, and reserve this option for code that cannot be migrated.
 
 > [!NOTE]
 > Apart from generated symbols, only string literals are detected, and keys are matched regardless of the `table:`/`bundle:` arguments. Keys passed around as values (e.g. `String(localized: value)` where `value` is a `String.LocalizationValue` built elsewhere) are only detected where the value is created from a literal. Declare keys used only through such values with `localized_string_key_patterns`, keep them in a dedicated catalogue excluded with `localized_string_catalog_exclude`, or, where possible, refactor dynamic keys to use conditional expressions with static literals:
@@ -802,7 +804,7 @@ Limits: an image loaded with a name built at runtime (e.g. `UIImage(named: "flag
 
 Opt-in: [`--detect-unused-metal-functions`](options.md), key `detect_unused_metal_functions: true`.
 
-periphery reads the `.metal` files under the project root that `--index-exclude` does not exclude (hidden directories, `*.build`, `DerivedData`, `SourcePackages`, `Pods`, `Carthage` and `node_modules` are not searched) and finds the functions the app looks up by name: those qualified with `kernel`, `vertex` or `fragment`, or attributed with `[[visible]]`, `[[stitchable]]`, `[[mesh]]`, `[[object]]` or `[[intersection(...)]]` (named by their `[[host_name("...")]]` when they have one). Plain helper functions are never reported.
+Periphery reads the `.metal` files under the project root that `--index-exclude` does not exclude (hidden directories, `*.build`, `DerivedData`, `SourcePackages`, `Pods`, `Carthage` and `node_modules` are not searched) and finds the functions the app looks up by name: those qualified with `kernel`, `vertex` or `fragment`, or attributed with `[[visible]]`, `[[stitchable]]`, `[[mesh]]`, `[[object]]` or `[[intersection(...)]]` (named by their `[[host_name("...")]]` when they have one). Plain helper functions are never reported.
 
 A function is used when a Swift string literal names it as the `name:` argument of `makeFunction(name:)` (and its `constantValues:` variants) or of `MTLFunctionStitchingFunctionNode(name:)`, or is assigned to `MTLFunctionDescriptor.name`. SwiftUI lookups through `ShaderLibrary` count too: a dynamic member (`ShaderLibrary.default.ripple(...)`, `ShaderLibrary.bundle(.module).ripple`, `ShaderLibrary.ripple`, or `library.ripple` on a library held by a variable, a property, a parameter or a function result), the `[dynamicMember:]` subscript and the `name:` argument of `ShaderFunction(library:name:)`. With [`--retain-public`](options.md), the `[[stitchable]]` and `[[visible]]` functions are public API that a client of the library looks up by name, so they are retained. Two result kinds are reported:
 
@@ -836,7 +838,7 @@ Since 3.29.0.
 
 Opt-in: [`--report-test-only`](options.md), key `report_test_only: true`.
 
-A declaration of the app that only test code uses is not unused: the tests reach it, so it is never reported as `unused`. It still costs what dead code costs, as the app never runs it. With the option, periphery walks the graph a second time from the roots outside the test targets only, ignoring every reference written in a test file, and reports the declarations the first walk reached and the second did not as `testOnly`, with the message `Test-only struct 'LegacyBadge' is used only by tests`.
+A declaration of the app that only test code uses is not unused: the tests reach it, so it is never reported as `unused`. It still costs what dead code costs, as the app never runs it. With the option, Periphery walks the graph a second time from the roots outside the test targets only, ignoring every reference written in a test file, and reports the declarations the first walk reached and the second did not as `testOnly`, with the message `Test-only struct 'LegacyBadge' is used only by tests`.
 
 Only the entry of each test-only chain is reported: a test-only declaration that another test-only declaration of the app contains or references is a link of that declaration's chain, and so are the witnesses of a test-only protocol requirement. Deleting the entry with its tests leaves its links unused, and the next scan reports them. Excluding an entry with `report_exclude` or an ignore comment hides its chain too. `--explain` on a link says that it is test-only and names the entry it is reported on.
 
@@ -869,7 +871,7 @@ Delete the view with its snapshot test, or use it in the app again.
 
 An Xcode project that depends on a local Swift package (added with "Add Local..." in Xcode, an `XCLocalSwiftPackageReference` of the project file) is scanned with the package:
 
-- The Xcode build compiles the targets of the package that the app uses, but not its test targets, which `swift test` runs: with the option, periphery also reads the units of those test targets from the SwiftPM index store of the package, in its `.build` folder, so a declaration of the package that only its tests use is reported too. Unless the scan skips the build, it builds them first with `swift build --build-tests` in the package directory; when it skips the build, it reads the index store `swift test` or `swift build --build-tests` left there. A package whose tests cannot be built or have no index store is named in a warning, and the uses in its test targets are not scanned. With `--exclude-tests`, the package tests are left out like the others. The other targets of the package that no scheme builds, such as a command-line tool, are read from the same index store for their uses of the package, which count as uses by the app; nothing located in them is reported. The test files of the package keep the results the files of an Xcode test target have: an unused declaration in them is reported as `unused`, as without the option for the test targets the schemes build.
+- The Xcode build compiles the targets of the package that the app uses, but not its test targets, which `swift test` runs: with the option, Periphery also reads the units of those test targets from the SwiftPM index store of the package, in its `.build` folder, so a declaration of the package that only its tests use is reported too. Unless the scan skips the build, it builds them first with `swift build --build-tests` in the package directory; when it skips the build, it reads the index store `swift test` or `swift build --build-tests` left there. A package whose tests cannot be built or have no index store is named in a warning, and the uses in its test targets are not scanned. With `--exclude-tests`, the package tests are left out like the others. The other targets of the package that no scheme builds, such as a command-line tool, are read from the same index store for their uses of the package, which count as uses by the app; nothing located in them is reported. The test files of the package keep the results the files of an Xcode test target have: an unused declaration in them is reported as `unused`, as without the option for the test targets the schemes build.
 - The consumers of the modules of the package are the targets of the project, all scanned: [`retain_public`](options.md) and `retain_public_modules` still keep the public declarations of the package from being reported as unused, but they no longer make them used by the app. A public declaration of the package that only test code uses, the tests of the package or those of the app, is reported as `testOnly`; one that nothing uses is not.
 
 What is never reported: the code of the test targets, its helpers and fixtures included, is never `testOnly`; it keeps the results it had without the option. A declaration that the app uses as well as the tests, a retained declaration (but one retained for the tests alone) and a declaration kept by the [framework conventions](framework-conventions.md) of the app are not reported either. Without the option, the second walk does not run and the results are unchanged.

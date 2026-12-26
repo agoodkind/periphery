@@ -1,16 +1,14 @@
 ---
-description: outskirts continues Periphery, created by Ian Leitch. Attribution, and external contributions taken into this fork.
+description: The authors of Periphery, Outskirts, and the changes that Outskirts took from other people.
 ---
 
 # Credits
 
-Periphery is the work of [Ian Leitch](https://github.com/ileitch) ([peripheryapp/periphery](https://github.com/peripheryapp/periphery), archived, MIT license). This fork is maintained by [tiny-earth-moon](https://github.com/tiny-earth-moon) since 2026-10-25 and renamed outskirts in 3.16.0 (2026-11); the project history, the issues and the credits below are unchanged. The original copyright notice is kept in [LICENSE.md](https://github.com/tiny-earth-moon/outskirts/blob/master/LICENSE.md).
-
-Issues in this repository are imported from the upstream tracker, keeping the original reference and reporter.
+Periphery is the work of [Ian Leitch](https://github.com/ileitch) ([peripheryapp/periphery](https://github.com/peripheryapp/periphery), archived, MIT license). [tiny-earth-moon](https://github.com/tiny-earth-moon) maintains [Outskirts](https://github.com/tiny-earth-moon/outskirts), a fork of Periphery. This repository includes Outskirts 3.35.0.
 
 ## External contributions
 
-Changes from other people taken in since 3.8.1, with the original author kept in the git history:
+Outskirts took these changes from other people. The versions and issue numbers are those of Outskirts:
 
 | Change | Author | Where | Version |
 |--------|--------|-------|---------|

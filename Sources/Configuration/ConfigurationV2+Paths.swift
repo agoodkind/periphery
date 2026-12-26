@@ -9,6 +9,7 @@ extension ConfigurationV2 {
     /// Globs: `exclude.index`, `exclude.report`, `exclude.localized_string_catalogs`, `report.include`, `retain.files`
     /// and the `paths` of `overrides`; a glob that starts with `/` or `*` is kept, as it already matches anywhere.
     /// Paths: `project.path`, `project.package_manifest`, `project.include_local_packages`, `project.generic_config`,
+    /// `project.bazel_index_store`,
     /// `build.index_store_paths`, `build.derived_data_paths`, `report.relative_to`, `report.write`, `baseline.path` and `baseline.write`.
     func resolvingRelativePaths(from directory: FilePath) -> Self {
         let glob = { (glob: String) in Self.resolve(glob: glob, from: directory) }
@@ -19,6 +20,7 @@ extension ConfigurationV2 {
         model.project?.packageManifest = project?.packageManifest.map(path)
         model.project?.includeLocalPackages = project?.includeLocalPackages?.map(path)
         model.project?.genericConfig = project?.genericConfig.map(path)
+        model.project?.bazelIndexStore = project?.bazelIndexStore.map(path)
         model.build?.indexStorePaths = build?.indexStorePaths?.map(path)
         model.build?.derivedDataPaths = build?.derivedDataPaths?.map(path)
         model.exclude?.index = exclude?.index?.map(glob)

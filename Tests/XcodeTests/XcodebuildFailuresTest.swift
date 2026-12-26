@@ -2,6 +2,7 @@ import Foundation
 import Logger
 import Shared
 import SystemPackage
+@testable import TestShared
 @testable import XcodeSupport
 import XCTest
 

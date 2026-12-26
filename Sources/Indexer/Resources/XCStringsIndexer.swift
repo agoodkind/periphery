@@ -131,7 +131,7 @@ final class XCStringsIndexer {
         }
 
         if isGlobal {
-            logger.warn("A localized string key built at runtime, without a literal prefix and looked up in an unknown bundle, retains every String Catalog key (retain_runtime_localized_keys). Run with --verbose to locate it.")
+            logger.warn("A localized string key built at runtime, without a literal prefix and looked up in an unknown bundle, retains every String Catalog key (retain_runtime_localized_keys). Run with --verbose to locate it.", canQuiet: false)
         } else if !modules.isEmpty {
             logger.warn("Localized string keys built at runtime without a literal prefix retain every String Catalog key of: \(modules.joined(separator: ", ")) (retain_runtime_localized_keys). Run with --verbose to locate them.")
         }

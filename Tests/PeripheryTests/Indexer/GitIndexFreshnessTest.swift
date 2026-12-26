@@ -25,7 +25,7 @@ final class GitIndexFreshnessTest: XCTestCase {
 
     @discardableResult
     private func git(_ arguments: String...) throws -> String {
-        try Git.run(arguments, in: root)
+        try TestGit.run(arguments, in: root)
     }
 
     private func write(_ content: String, to name: String) throws {
@@ -42,9 +42,6 @@ final class GitIndexFreshnessTest: XCTestCase {
     /// One commit with `Sources/A.swift` and `Sources/B.swift`.
     private func makeRepository() throws {
         try git("init", "-q")
-        try git("config", "user.name", "Test")
-        try git("config", "user.email", "test@example.com")
-        try git("config", "commit.gpgsign", "false")
         try write("struct A {}\n", to: "Sources/A.swift")
         try write("struct B {}\n", to: "Sources/B.swift")
         try commit("first")
@@ -266,7 +263,7 @@ final class GitIndexFreshnessTest: XCTestCase {
         let before = try FileManager.default.attributesOfItem(atPath: index)
 
         let freshness = try freshness()
-        try git("status", "--porcelain")
+        _ = try Git.run(["status", "--porcelain"], in: root)
 
         XCTAssertEqual(freshness.hasChanged(file("Sources/A.swift")), false)
         XCTAssertEqual(freshness.hasChanged(file("Sources/B.swift")), true)

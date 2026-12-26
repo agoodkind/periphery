@@ -1,4 +1,5 @@
 import Foundation
+import SystemPackage
 
 /// The String Catalog key facts of the graph, documented on the `SourceGraph` properties that read them.
 struct LocalizedStringFacts {
@@ -10,9 +11,23 @@ struct LocalizedStringFacts {
     var unprefixedRuntimeLocalizedStringKeyLocations: Set<Location> = []
     var localizedStringKeyCandidateLiteralsByFile: [SourceFile: Set<String>] = [:]
     var localizedStringKeyUsesOutsideTestFiles = LocalizedStringKeyUses()
+    var nonMainBundleCatalogs: Set<FilePath> = []
 }
 
 public extension SourceGraph {
+    /// Stands for the main bundle in the prefixes by module. It is not a valid module name.
+    static let mainBundleScope = "main bundle"
+
+    /// The catalogues that Swift package targets declare as resources of their own bundles. A lookup in the main bundle
+    /// cannot find their keys.
+    var nonMainBundleCatalogs: Set<FilePath> {
+        localizedStringFacts.nonMainBundleCatalogs
+    }
+
+    func addNonMainBundleCatalogs(_ paths: Set<FilePath>) {
+        localizedStringFacts.nonMainBundleCatalogs.formUnion(paths)
+    }
+
     var usedLocalizedStringKeys: Set<String> {
         localizedStringFacts.usedLocalizedStringKeys
     }

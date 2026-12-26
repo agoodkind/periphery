@@ -318,7 +318,7 @@ extension CacheManagerTest {
     }
 
     func testCachePath_movesLegacyDirectoryToPeripheryName() throws {
-        let legacy = cache.appendingPathComponent("com.github.tiny-earth-moon.periphery")
+        let legacy = cache.appendingPathComponent("com.github.peripheryapp")
         let current = cache.appendingPathComponent("com.github.agoodkind.periphery")
         try write("legacy", in: legacy)
 
@@ -330,7 +330,7 @@ extension CacheManagerTest {
     }
 
     func testCachePath_deletesLegacyDirectoryWhenPeripheryDirectoryExists() throws {
-        let legacy = cache.appendingPathComponent("com.github.tiny-earth-moon.periphery")
+        let legacy = cache.appendingPathComponent("com.github.peripheryapp")
         let current = cache.appendingPathComponent("com.github.agoodkind.periphery")
         try write("legacy", in: legacy)
         try write("current", in: current)
@@ -349,7 +349,7 @@ extension CacheManagerTest {
     }
 
     func testClearCache_removesLeftoverLegacyDirectoryToo() throws {
-        let legacy = cache.appendingPathComponent("com.github.tiny-earth-moon.periphery")
+        let legacy = cache.appendingPathComponent("com.github.peripheryapp")
         let current = cache.appendingPathComponent("com.github.agoodkind.periphery")
         try write("current", in: current)
         // Created after the first cachePath() call of the process, as a stale copy from an older release would be.

@@ -17,7 +17,6 @@ final class ExitCodesTest: XCTestCase {
             (.foundIssues(count: 1), 1),
             (.staleBaselineEntries(count: 1), 1),
             (.usageError("invalid"), 2),
-            (.removedBazelOption("--bazel"), 2),
             (.pathDoesNotExist(path: "missing.yml"), 2),
             (.invalidScheme(name: "Nope", project: "App.xcodeproj"), 3),
             (.unknownGitRef(ref: "nope"), 3),
@@ -59,13 +58,6 @@ final class ExitCodesTest: XCTestCase {
         XCTAssertEqual(PeripheryCommand.exitStatus(for: ValidationError("bad"), mode: .v2, duringParsing: true), 64)
         XCTAssertEqual(PeripheryCommand.exitStatus(for: ExitCode.failure, mode: .v2, duringParsing: false), 1)
         XCTAssertEqual(PeripheryCommand.exitStatus(for: ExitCode(2), mode: .v2, duringParsing: false), 2)
-    }
-
-    func testRemovedBazelOptionOnTheCommandLineIsAConfigurationError() throws {
-        XCTAssertThrowsError(try PeripheryCommand.parseAsRoot(["scan", "--bazel"])) { error in
-            XCTAssertEqual(PeripheryCommand.exitStatus(for: error, mode: .v2, duringParsing: true), 2)
-            XCTAssertEqual(PeripheryCommand.exitStatus(for: error, mode: .v1, duringParsing: true), 1)
-        }
     }
 
     func testDocumentedTablesMatchTheClassification() throws {

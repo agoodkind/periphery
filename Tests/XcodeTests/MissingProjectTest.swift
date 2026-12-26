@@ -5,6 +5,7 @@
     import ProjectDrivers
     import Shared
     import SystemPackage
+    @testable import TestShared
     import XcodeSupport
     import XCTest
 

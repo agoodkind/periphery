@@ -6,7 +6,7 @@ version: 2
 exclude:
   # Fixture projects scanned by the tests: their unused code is what the tests expect periphery to find.
   report:
-  - Tests/SPMTests/SPMProject*/**
+  - Tests/SPMTests/*Project*/**
   - Tests/XcodeTests/*Project/**
   - Tests/AccessibilityTests/AccessibilityProject/**
   - Tests/Fixtures/**

@@ -1,10 +1,10 @@
 ---
-description: Adopt periphery in an existing project with a baseline: record today's results, report only new ones, and let the baseline shrink over time.
+description: Adopt Periphery in an existing project with a baseline: record today's results, report only new ones, and let the baseline shrink over time.
 ---
 
 # Baselines
 
-A baseline records results so that later scans do not report them again: new unused declarations show up, the recorded ones stay quiet. It lets a project adopt periphery without acting on every result first, and see what appears from now on.
+A baseline records results so that later scans do not report them again: new unused declarations show up, the recorded ones stay quiet. It lets a project adopt Periphery without acting on every result first, and see what appears from now on.
 
 ## Options
 
@@ -18,7 +18,7 @@ A baseline records results so that later scans do not report them again: new unu
 
 Baselines are written in format `v2` by default (see [Version 3](#version-3-and-baseline-migrate) for the other format): sorted, pretty-printed, newline-terminated JSON that gives each entry an `id` and the `kind`, `name` and `file` (relative to the project root) of the result it was written for, so a review shows what was baselined. Only the `id` is used for matching. `v1` files (a list of ids, as written by Periphery and earlier versions) are still read, and are rewritten as `v2` by `--write-baseline` and `--prune-baseline`.
 
-An id is the identifier of the declaration in the index store (its USR), which does not depend on its line number. Results without a USR of their own, such as unused imports, empty extensions and localized strings, use ids that periphery builds for them. The position-based ids and absolute String Catalog paths written by earlier versions still match.
+An id is the identifier of the declaration in the index store (its USR), which does not depend on its line number. Results without a USR of their own, such as unused imports, empty extensions and localized strings, use ids that Periphery builds for them. The position-based ids and absolute String Catalog paths written by earlier versions still match.
 
 ## Version 3 and baseline migrate
 
@@ -56,7 +56,7 @@ It scans the project, then gives each result that the baseline hides an entry of
 
 ## Baseline ratchet
 
-A baseline hides the results that exist today so that CI only fails on new ones. Without care it only grows: an entry stays after its code is removed, and hides the declaration if it is added back with the same id. periphery logs `N baseline entries no longer match any result` on every scan with a baseline, and lists them with `--verbose`.
+A baseline hides the results that exist today so that CI only fails on new ones. Without care it only grows: an entry stays after its code is removed, and hides the declaration if it is added back with the same id. Periphery logs `N baseline entries no longer match any result` on every scan with a baseline, and lists them with `--verbose`.
 
 To let a baseline only shrink:
 

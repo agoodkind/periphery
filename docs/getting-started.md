@@ -1,21 +1,18 @@
 ---
-description: Install periphery with Homebrew, Mint, a prebuilt archive or from source, run the guided setup and your first scan of an Xcode project or a Swift package.
+description: Install Periphery with Homebrew, Mint or from source, run the guided setup and your first scan of an Xcode project or a Swift package.
 ---
 
 # Getting started
 
-periphery explores a Swift project, builds a map of what refers to what, and reports the declarations that lie beyond every entry point. This page installs it, runs a first scan and explains what happens during one.
+Periphery explores a Swift project, builds a map of what refers to what, and reports the declarations that lie beyond every entry point. This page installs it, runs a first scan and explains what happens during one.
 
 ## Install
 
 ### Requirements
 
-- **Build from source** (Homebrew without a bottle, Mint or `swift build`): macOS 15 or later (`Package.swift`), Swift 6.1.2 or later (checked at every scan) and Xcode 26.0 or later (required by the Homebrew formula). Xcode or the Command Line Tools must be installed, as periphery loads `libIndexStore.dylib` from the toolchain.
-- **Homebrew bottle**: Apple silicon, on each macOS release the formula publishes a bottle for (`brew info periphery` lists them); on any other system Homebrew builds from source. It loads `libIndexStore.dylib` from `/Applications/Xcode.app`, or else from the Command Line Tools.
-- **Prebuilt archive**: Apple silicon with macOS 15 or later. Like the bottle, it loads `libIndexStore.dylib` from `/Applications/Xcode.app`, or else from the Command Line Tools.
-- **Linux**: Swift Package Manager projects only, see [Platforms](#platforms).
-
-Support policy: each release is built and tested with the two newest major Xcode versions (Xcode 27 and Xcode 26, the minimum), on a macOS 15 or later host, and on Linux with Ubuntu 24.04 and the newest and minimum Swift toolchains. `support.json` at the root of the repository lists these versions, and the CI checks that the code, workflows and documentation agree with it. The minimum Xcode job runs on `master` and on manual runs, not on every pull request.
+- **Release archive and Homebrew**: Apple silicon with macOS 15 or later. The release contains `libIndexStore.dylib`.
+- **Build from source** (Mint or `swift build`): macOS 15 or later and Swift 6.1.2 or later. Install Xcode or the Command Line Tools, because Periphery loads `libIndexStore.dylib` from the toolchain.
+- **Linux**: Swift packages only. Build from source with Swift 6.1.2 or later. See [Platforms](#platforms).
 
 ### Homebrew
 
@@ -23,33 +20,11 @@ Support policy: each release is built and tested with the two newest major Xcode
 brew install agoodkind/tap/periphery
 ```
 
-On a system that meets the bottle [requirements](#requirements), [Homebrew](https://brew.sh/) pours a prebuilt bottle; on other systems it builds from source. With neither Xcode nor the Command Line Tools, the bottle cannot find `libIndexStore.dylib`: build from source with `brew install --build-from-source agoodkind/tap/periphery`. Installing by the full name trusts the formula under Homebrew's [tap trust](https://docs.brew.sh/Tap-Trust); after `brew tap tiny-earth-moon/tap`, a short-name install needs `brew trust --formula agoodkind/tap/periphery` first.
-
 ### Mint
 
 ```sh
 mint install agoodkind/periphery
 ```
-
-`Package.swift` declares two executable products, `periphery` and `periphery`, both built from the same target. [Mint](https://github.com/yonaskolb/mint) links the executable products of a package, so both commands are available after the install; `periphery` is the one to use, `periphery` is the compatibility alias. Pin a release with `agoodkind/periphery@<version>`.
-
-### Prebuilt archive
-
-Each release has a plain archive of the bottled binary, for CI scripts and tools that do not use Homebrew. Download it with its checksum, verify, then extract:
-
-```sh
-version=X.Y.Z
-base=https://github.com/agoodkind/periphery/releases/download/$version
-curl -fLO "$base/periphery-$version-macos-arm64.tar.gz"
-curl -fLO "$base/periphery-$version-macos-arm64.tar.gz.sha256"
-shasum -a 256 -c "periphery-$version-macos-arm64.tar.gz.sha256"
-gh attestation verify "periphery-$version-macos-arm64.tar.gz" \
-  -R agoodkind/periphery
-tar xzf "periphery-$version-macos-arm64.tar.gz"
-"./periphery-$version-macos-arm64/periphery" version
-```
-
-The archive holds `periphery`, the `periphery` compatibility symlink and `LICENSE.md`; put the folder on your `PATH` or copy both entries to it. `gh attestation verify` checks that the archive was built by this repository's Bottle workflow from the release commit; it needs the [GitHub CLI](https://cli.github.com) and works the same on a downloaded bottle. Releases before the attestations were added have none. Without the checksum check, `curl -fL "$base/periphery-$version-macos-arm64.tar.gz" | tar xz` extracts it in one step. The binary does not bundle `libIndexStore.dylib`: Xcode at `/Applications/Xcode.app` or the Command Line Tools must be installed. It is not signed or notarized; that is fine when fetched with `curl`, which sets no quarantine attribute, but a copy downloaded with a browser is blocked by Gatekeeper until you run `xattr -d com.apple.quarantine` on it.
 
 ### From source
 
@@ -59,7 +34,7 @@ cd periphery
 swift build -c release --product periphery
 ```
 
-The executable is written to `.build/release/periphery`. Xcode or the Command Line Tools must be installed: periphery links `libIndexStore.dylib` through an rpath to the toolchain that built it.
+The executable is written to `.build/release/periphery`. Xcode or the Command Line Tools must be installed: Periphery links `libIndexStore.dylib` through an rpath to the toolchain that built it.
 
 ### Shell completions
 
@@ -90,7 +65,7 @@ Keep your options in a `.periphery.yml` file at the project root, see [Configura
 
 The guided setup is meant as an introduction. Once you know which options your project needs, run `periphery scan` with them, or with a configuration file.
 
-If your project consists of one or more standalone frameworks that do not also contain some kind of application that consumes their interfaces, tell periphery to assume that all public declarations are used with the `--retain-public` option. For projects that mix Objective-C and Swift, read about [the implications](framework-conventions.md#objective-c) this has on the results.
+If your project consists of one or more standalone frameworks that do not also contain some kind of application that consumes their interfaces, tell Periphery to assume that all public declarations are used with the `--retain-public` option. For projects that mix Objective-C and Swift, read about [the implications](framework-conventions.md#objective-c) this has on the results.
 
 Since 3.21.0.
 
@@ -102,55 +77,14 @@ periphery scan --retain-public-modules MyLibrary OtherKit
 
 In the configuration file, write `retain_public_modules: [MyLibrary, OtherKit]`, or `retain_public: [MyLibrary, OtherKit]`. `--retain-public` keeps retaining the public declarations of every module, and `--no-retain-public` retains none, the modules of the configuration file included.
 
-## GitHub Actions
-
-On a macOS runner, the [periphery action](https://github.com/agoodkind/periphery-action) installs the latest release, checks the archive checksum and build provenance attestation, and runs `periphery scan`, with each result shown as an annotation on the pull request:
-
-```yaml
-jobs:
-  periphery:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: agoodkind/periphery-action@v1
-        with:
-          args: --project MyApp.xcodeproj --schemes MyApp
-```
-
-Leave `args` empty for a Swift package, or when a `.periphery.yml` holds your options. The step fails when results are reported; set `fail-on-results: false` to only annotate, and `version` to pin a release. `@v1` follows the action's latest compatible release; its README shows how to pin it to a commit. The action's README lists every input; other CI setups are covered in [Continuous integration](ci.md).
-
-## Visual Studio Code
-
-The periphery extension shows the results in a side bar and in the Problems panel, and offers quick fixes, a configuration editor and baselines. Install it from the Extensions view; see [Visual Studio Code](vscode.md).
-
-## AI coding agents
-
-The repository ships an agent skill that teaches a coding agent to run a scan, triage the results and remove unused code safely. In Claude Code:
-
-```
-/plugin marketplace add agoodkind/periphery
-/plugin install periphery@periphery
-```
-
-Codex reads Agent Skills from `~/.agents/skills` (all your repositories) or from `.agents/skills` at the root of a repository:
-
-```
-git clone --depth 1 \
-  https://github.com/agoodkind/periphery /tmp/periphery
-mkdir -p ~/.agents/skills
-cp -R /tmp/periphery/skills/periphery ~/.agents/skills/
-```
-
-Restart Codex if the skill does not appear. For other agents that read Agent Skills, copy the same folder into the agent's skills directory.
-
 ## How a scan works
 
-periphery first builds your project to generate the index store. The index store contains detailed information about the declarations (class, struct, func, etc.) in your project and their references to other declarations. From this store, periphery builds an in-memory graph of the relational structure of your project, supplemented with information obtained by parsing each source file. The graph is then adjusted to suit the detection of unused code, e.g. by marking your project's entry points. Finally, the graph is traversed from its roots, and the declarations it never reaches are reported.
+Periphery first builds your project to generate the index store. The index store contains detailed information about the declarations (class, struct, func, etc.) in your project and their references to other declarations. From this store, Periphery builds an in-memory graph of the relational structure of your project, supplemented with information obtained by parsing each source file. The graph is then adjusted to suit the detection of unused code, e.g. by marking your project's entry points. Finally, the graph is traversed from its roots, and the declarations it never reaches are reported.
 
 > [!TIP]
-> The index store only contains information about source files in the build targets compiled during the build phase. If a class is only referenced in a source file that was not compiled, periphery reports the class as unused. Build all the targets you expect to contain references. For an Xcode project, this is controlled with the `--schemes` option. For a Swift package, all targets are built automatically.
+> The index store only contains information about source files in the build targets compiled during the build phase. If a class is only referenced in a source file that was not compiled, Periphery reports the class as unused. Build all the targets you expect to contain references. For an Xcode project, this is controlled with the `--schemes` option. For a Swift package, all targets are built automatically.
 
-For an Xcode project, periphery keeps its build in a cache folder that is keyed by the project, the schemes and the build arguments passed after `--`, and by nothing else. Scans that differ only in what they report (`--format`, `--baseline`, `--write-baseline`, `--strict`, `--report-exclude`, `--relative-results` and so on) therefore reuse the same incremental build. If you already have a build, such as the one Xcode produced in its own DerivedData or one made by your CI, reuse it with `--skip-build --index-store-path <path>`; see [Finding the index store](#finding-the-index-store). Unused build caches are evicted after `--cache-max-age-days` days (14 by default), as are those of projects that no longer exist; the least recently used are also evicted once the caches exceed `--cache-max-size-gb` gigabytes (20 by default). `periphery clear-cache` removes them all.
+For an Xcode project, Periphery keeps its build in a cache folder that is keyed by the project, the schemes and the build arguments passed after `--`, and by nothing else. Scans that differ only in what they report (`--format`, `--baseline`, `--write-baseline`, `--strict`, `--report-exclude`, `--relative-results` and so on) therefore reuse the same incremental build. If you already have a build, such as the one Xcode produced in its own DerivedData or one made by your CI, reuse it with `--skip-build --index-store-path <path>`; see [Finding the index store](#finding-the-index-store). Unused build caches are evicted after `--cache-max-age-days` days (14 by default), as are those of projects that no longer exist; the least recently used are also evicted once the caches exceed `--cache-max-size-gb` gigabytes (20 by default). `periphery clear-cache` removes them all.
 
 ### Results and messages
 
@@ -164,12 +98,12 @@ Interrupting a scan with Ctrl-C (`SIGINT`), `SIGTERM`, `SIGHUP` (a closed termin
 
 ### Swift packages
 
-By default, periphery asks SwiftPM where it places build products (`swift build --show-bin-path`, honouring the `-c`/`--configuration`, `--scratch-path`, `--build-system` and `--triple` options passed after `--`) and looks for the index store next to them:
+By default, Periphery asks SwiftPM where it places build products (`swift build --show-bin-path`, honouring the `-c`/`--configuration`, `--scratch-path`, `--build-system` and `--triple` options passed after `--`) and looks for the index store next to them:
 
 - Swift 6.4 and later (default `swiftbuild` backend): `<scratch path>/out`, e.g. `.build/out` (it contains `v5/units` and `v5/records`).
 - The `native` backend: `<bin path>/index/store`, e.g. `.build/debug/index/store` or `.build/arm64-apple-macosx/debug/index/store`.
 
-Therefore, if you run periphery directly after `swift test`, you can omit `--index-store-path`: periphery uses the index store created when the project was built for testing, provided you pass the same build options (e.g. `periphery scan --skip-build -- -c release`). If no index store is found, periphery fails and lists the locations it tried. If the project was not built that way, give the location of the index store with `--index-store-path`.
+Therefore, if you run Periphery directly after `swift test`, you can omit `--index-store-path`: Periphery uses the index store created when the project was built for testing, provided you pass the same build options (e.g. `periphery scan --skip-build -- -c release`). If no index store is found, Periphery fails and lists the locations it tried. If the project was not built that way, give the location of the index store with `--index-store-path`.
 
 #### Local packages
 
@@ -197,7 +131,7 @@ The local packages are read from `workspace-state.json`, which SwiftPM writes in
 
 The index store generated by `xcodebuild` lives in DerivedData at a location that depends on your project, e.g. `~/Library/Developer/Xcode/DerivedData/YourProject-abc123/Index/DataStore`. For Xcode 14 and later, the `Index` directory is named `Index.noindex`, which suppresses Spotlight indexing.
 
-`--skip-build` without `--index-store-path` finds the DataStore in DerivedData on its own: periphery looks for `~/Library/Developer/Xcode/DerivedData/<ProjectName>-*/Index.noindex/DataStore` (or `Index/DataStore`) and uses the most recently modified match, so the project must have been built by Xcode there.
+`--skip-build` without `--index-store-path` finds the DataStore in DerivedData on its own: Periphery looks for `~/Library/Developer/Xcode/DerivedData/<ProjectName>-*/Index.noindex/DataStore` (or `Index/DataStore`) and uses the most recently modified match, so the project must have been built by Xcode there.
 
 Your project may need the `-destination` argument of `xcodebuild`. Pass it after `--`:
 
@@ -216,11 +150,11 @@ tuist generate --no-open
 periphery scan --project MyApp.xcworkspace --schemes MyApp
 ```
 
-Since 4.206.0, Tuist generates Swift macro targets with the `com.apple.product-type.tool.host-build` product type. Periphery 3.8.0 cannot read such a project and stops with `Cannot initialize PBXProductType from invalid String value com.apple.product-type.tool.host-build`; periphery reads it since 3.8.10, macro targets included.
+Since 4.206.0, Tuist generates Swift macro targets with the `com.apple.product-type.tool.host-build` product type. Periphery 3.8.0 cannot read such a project and stops with `Cannot initialize PBXProductType from invalid String value com.apple.product-type.tool.host-build`; Periphery reads it since 3.8.10, macro targets included.
 
 ### Other build systems
 
-periphery can analyze projects built with other build systems, though it cannot drive them like SwiftPM and Xcode. Instead, write a configuration file that lists the index stores and the other resource files:
+Periphery can analyze projects built with other build systems, though it cannot drive them like SwiftPM and Xcode. Instead, write a configuration file that lists the index stores and the other resource files:
 
 ```json
 {
@@ -245,11 +179,11 @@ periphery scan --generic-project-config config.json
 
 ### Bazel
 
-The Bazel mode (`--bazel` and every `--bazel-*` option) was removed in 3.13.0. Until 4.0, these options and the `bazel` and `bazel_*` configuration keys fail with an explicit error; from 4.0 they are unknown options. The `periphery` module on the Bazel Central Registry belongs to the archived upstream project and is frozen at 3.8.0, this fork is distributed through its Homebrew tap only, and the Bazel build files and CI jobs had to be updated with every change. With periphery, a Bazel project can still be scanned from the index stores its build produces, through the configuration file described in [Other build systems](#other-build-systems).
+Run `bazel run @Periphery -- scan --bazel`. [Build Systems](../README.md#bazel) explains the setup and the query options.
 
 ## Platforms
 
-periphery supports both macOS and Linux. macOS supports both Xcode and Swift Package Manager projects, whereas only Swift Package Manager projects are supported on Linux.
+Periphery supports both macOS and Linux. macOS supports both Xcode and Swift Package Manager projects, whereas only Swift Package Manager projects are supported on Linux.
 
 Linux is built and tested in CI on Ubuntu, in the official Swift container. Minimum versions: see [Requirements](#requirements).
 
@@ -267,13 +201,13 @@ Linux is built and tested in CI on Ubuntu, in the official Swift container. Mini
 | `periphery config schema` | Print the JSON Schema of the configuration file; `--version 2` prints the one of the [format 2](configuration.md#format-2-40-preview) preview. |
 | `periphery baseline migrate` | Scan, then convert the baseline given to `--baseline` to version 3, keyed by result id: print the plan, or write it with `--apply`; since 3.31.0, see [Baselines](baselines.md#version-3-and-baseline-migrate). |
 | `periphery list-rules` | List every rule with its id, default state, key and description (`--format json` for a script), since 3.30.0; see [Rules](configuration.md#rules). |
-| `periphery version` | Print the version of periphery, also printed by `periphery --version` since 3.21.0. |
+| `periphery version` | Print the version of Periphery, also printed by `periphery --version` since 3.21.0. |
 
 ## Exit status
 
 The exit statuses follow one of two contracts, chosen with `--exit-codes` (`exit_codes` in the configuration file, since 3.30.0): `v1`, the default, keeps the statuses of earlier versions; `v2` tells findings from failures, so that a CI job can fail on new results and report a broken setup differently. The option takes precedence over the file, and applies even when the file cannot be read.
 
-`--preview 4.0` selects `v2` when `--exit-codes` and `exit_codes` are not given, see [Migrating to 4.0](migrating-to-4.0.md#try-all-of-40-at-once).
+`--preview 4.0` selects `v2` when `--exit-codes` and `exit_codes` are not given.
 
 ### Exit codes v1 (default)
 
@@ -293,7 +227,7 @@ The exit statuses follow one of two contracts, chosen with `--exit-codes` (`exit
 |--------|---------|
 | 0 | The scan completed without a blocking finding (results may have been reported without `--strict`). |
 | 1 | `--strict` and at least one result was reported, or `--strict-baseline` and the baseline holds entries that no longer match. |
-| 2 | The configuration is invalid: a configuration file that cannot be read or is not valid YAML, a value a scan rejects, options that cannot be combined such as `--skip-stdout-results` without `--write-results`, a refused path, a removed Bazel option. |
+| 2 | The configuration is invalid: a configuration file that cannot be read or is not valid YAML, a value a scan rejects, options that cannot be combined such as `--skip-stdout-results` without `--write-results`, a refused path. |
 | 3 | The project, its build, its index store, git or an external tool failed: a build error, a missing project, scheme or index store, a `--changed-since` ref that git does not know, a missing executable. |
 | 4 | `periphery fix --apply` left files modified: it could not restore some files after a failed verification build, an interruption or a failed write; they are listed on stderr. |
 | 64 | The command line could not be parsed: unknown option, missing or invalid value. |

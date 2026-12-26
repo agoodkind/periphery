@@ -215,23 +215,26 @@
     "generic_project_config": {
       "type": "FilePath?",
       "value": "generic.json"
-    }
-  },
-  "removedBazelKeys": {
+    },
     "bazel": {
-      "type": "Bool"
+      "type": "Bool",
+      "value": true
     },
     "bazel_filter": {
-      "type": "String?"
+      "type": "String?",
+      "value": "^//App"
     },
     "bazel_query": {
-      "type": "String?"
+      "type": "String?",
+      "value": "deps(//...)"
     },
     "bazel_index_store": {
-      "type": "String?"
+      "type": "FilePath?",
+      "value": "bazel-index"
     },
     "bazel_check_visibility": {
-      "type": "Bool"
+      "type": "Bool",
+      "value": true
     }
   }
 }

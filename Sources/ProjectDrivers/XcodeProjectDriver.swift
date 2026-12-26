@@ -122,10 +122,6 @@
         public func build() throws {
             guard !configuration.skipBuild else { return }
 
-            if Self.announcesSingleBuild(configuration), let notice = Self.singleBuildNotice(sdks: project.targets.subtracting(excludedTargets()).reduce(into: []) { $0.formUnion($1.supportedSDKs) }) {
-                logger.warn(notice, canQuiet: false)
-            }
-
             for build in try builds() {
                 try self.build(build)
             }
@@ -320,21 +316,6 @@
             return Set(tests.map(\.name)).subtracting(others.map(\.name))
         }
 
-        /// Announces that 4.0 builds each platform by default, for a project whose scanned targets support several
-        /// platforms and that `every_variant` leaves unset; `sdks` are the SDK names the project file gives the
-        /// scanned targets, so that no xcodebuild runs for it.
-        /// A scan that already builds the variants, whether `every_variant` is given or set by a preview, has no
-        /// single build to announce.
-        static func announcesSingleBuild(_ configuration: Configuration) -> Bool {
-            !configuration.$everyVariant.isGiven && !configuration.everyVariant
-        }
-
-        static func singleBuildNotice(sdks: Set<String>) -> String? {
-            guard sdks.compactMapSet(IndexPlatform.init(sdk:)).count > 1 else { return nil }
-
-            return "periphery 4.0 will build each platform of this project (Debug) by default instead of a single build; pass '--no-every-variant' to keep the single build."
-        }
-
         /// The SDK names each target supports, by target name.
         private static func sdks(of targets: Set<XcodeTarget>) -> [String: Set<String>] {
             targets.reduce(into: [:]) { $0[$1.name, default: []].formUnion($1.supportedSDKs) }
@@ -449,6 +430,7 @@
                 xcDataModelPaths: xcDataModelPaths,
                 xcMappingModelPaths: xcMappingModelPaths,
                 xcStringsPaths: xcStringsPaths,
+                xcStringsModules: Self.catalogModules(targets: targets, sourceFiles: sourceFiles.keys),
                 expectedSourceFiles: expectedSourceFiles,
                 coverageTargets: coverageTargets,
                 unreadableUnits: unreadableUnits,
@@ -458,6 +440,31 @@
                 modulesWithIndexedConsumers: localPackages.flatMapSet(\.libraryModules),
                 unreportedModules: localPackages.flatMapSet { $0.unreportedModules(indexedModules: indexedModules) }
             )
+        }
+
+        /// The modules owning each String Catalog: the index store gives the modules of the Swift files of each target.
+        /// The owner of a catalog is unknown when a target contains it and has no indexed file.
+        private static func catalogModules(targets: Set<XcodeTarget>, sourceFiles: some Sequence<SourceFile>) -> [FilePath: Set<String>] {
+            let modulesByPath = sourceFiles.reduce(into: [FilePath: Set<String>]()) { $0[$1.path, default: []].formUnion($1.modules) }
+            var modulesByCatalog: [FilePath: Set<String>] = [:]
+            var unknownCatalogs: Set<FilePath> = []
+
+            for target in targets {
+                let catalogs = target.files(kind: .xcStrings)
+                guard !catalogs.isEmpty else { continue }
+
+                let modules = target.swiftSourceFiles.reduce(into: Set<String>()) { $0.formUnion(modulesByPath[$1] ?? []) }
+                guard !modules.isEmpty else {
+                    unknownCatalogs.formUnion(catalogs)
+                    continue
+                }
+
+                for catalog in catalogs {
+                    modulesByCatalog[catalog, default: []].formUnion(modules)
+                }
+            }
+
+            return modulesByCatalog.filter { !unknownCatalogs.contains($0.key) }
         }
 
         /// The test targets with `exclude_tests`, and the targets `exclude_targets` names by target or module name.

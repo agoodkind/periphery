@@ -158,7 +158,7 @@ public final class BazelProjectDriver: ProjectDriver {
             "--repo_env=\(Self.outputPathEnvironmentVariable)=\(outputPath.string)",
             "--check_visibility=\(checkVisibility)",
             "--ui_event_filters=-info,-debug,-warning",
-        ] + configuration.buildArguments + ["@periphery_generated//:scan"]
+        ] + configuration.buildArguments + ["@periphery_generated//:scan", "--"] + configuration.bazelScanArguments
     }
 
     var queryArguments: [String] {

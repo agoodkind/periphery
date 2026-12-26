@@ -48,7 +48,6 @@ struct Contract38Argument: Decodable {
 /// `configuration.json`: the keys of `.periphery.yml` in 3.8, their Swift type and the value `periphery.yml` sets.
 struct Contract38ConfigurationKeys: Decodable {
     let keys: [String: Contract38Key]
-    let removedBazelKeys: [String: Contract38RemovedKey]
 }
 
 struct Contract38Key: Decodable {
@@ -56,10 +55,6 @@ struct Contract38Key: Decodable {
     let value: Contract38Value
     /// The value is a set: 3.8 loads it in no particular order.
     let unordered: Bool?
-}
-
-struct Contract38RemovedKey: Decodable {
-    let type: String
 }
 
 enum Contract38Value: Decodable, Equatable, CustomStringConvertible {

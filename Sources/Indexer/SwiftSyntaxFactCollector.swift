@@ -278,13 +278,15 @@ struct SwiftSyntaxFactCollector {
     }
 
     /// Keys built at runtime retain the catalogue keys starting with their literal prefix: in the catalogues of
-    /// the calling module for a `bundle: .module` lookup, in every catalogue otherwise. A key without a literal
+    /// the calling module for a `bundle: .module` lookup, in those of the main bundle for a lookup without a bundle, in
+    /// every catalogue otherwise. A key without a literal
     /// prefix may be any key: it retains only the keys equal to a string literal of its file unless
     /// `retain_runtime_localized_keys` is set, and its call site is recorded to be reported.
     private func collectRuntimeLocalizedStringKeys(_ unresolvedKeys: [LocalizedStringUnresolvedKey]) {
         guard !unresolvedKeys.isEmpty else { return }
 
         var modulePrefixes: Set<String> = []
+        var mainPrefixes: Set<String> = []
         var globalPrefixes: Set<String> = []
         var unprefixedLocations: Set<Location> = []
 
@@ -295,11 +297,14 @@ struct SwiftSyntaxFactCollector {
             }
 
             let isModuleScoped = unresolvedKey.bundleScope == .module && !sourceFile.modules.isEmpty
-            let scope = isModuleScoped ? "catalogues of \(sourceFile.modules.sorted().joined(separator: ", "))" : "all catalogues"
+            let isMainScoped = unresolvedKey.bundleScope == .main
+            let scope = isModuleScoped ? "catalogues of \(sourceFile.modules.sorted().joined(separator: ", "))" : isMainScoped ? "catalogues of the main bundle" : "all catalogues"
             logger.debug("Runtime localized string key at \(sourceFile.path.string):\(unresolvedKey.line):\(unresolvedKey.column), retaining keys with prefix '\(unresolvedKey.prefix)' in \(scope)")
 
             if isModuleScoped {
                 modulePrefixes.insert(unresolvedKey.prefix)
+            } else if isMainScoped {
+                mainPrefixes.insert(unresolvedKey.prefix)
             } else {
                 globalPrefixes.insert(unresolvedKey.prefix)
             }
@@ -307,9 +312,11 @@ struct SwiftSyntaxFactCollector {
 
         graph.withLock { graph in
             graph.addRuntimeLocalizedStringKeyPrefixes(modulePrefixes, modules: sourceFile.modules)
+            graph.addRuntimeLocalizedStringKeyPrefixes(mainPrefixes, modules: [SourceGraph.mainBundleScope])
             graph.addRuntimeLocalizedStringKeyPrefixes(globalPrefixes)
             if recordsUsesOutsideTestFiles {
                 graph.addRuntimeLocalizedStringKeyPrefixesOutsideTestFiles(modulePrefixes, modules: sourceFile.modules)
+                graph.addRuntimeLocalizedStringKeyPrefixesOutsideTestFiles(mainPrefixes, modules: [SourceGraph.mainBundleScope])
                 graph.addRuntimeLocalizedStringKeyPrefixesOutsideTestFiles(globalPrefixes)
             }
             graph.addUnprefixedRuntimeLocalizedStringKeyLocations(unprefixedLocations)

@@ -69,7 +69,7 @@ final class Periphery38CLIContractTest: XCTestCase {
 
         for argument in scan.arguments where argument.kind != "positional" && argument.hidden != true {
             let name = argument.names[0]
-            guard !Self.removedBazelOptions.contains(name), !handledOutsideTheConfiguration.contains(name) else { continue }
+            guard !handledOutsideTheConfiguration.contains(name) else { continue }
 
             let command = try ScanCommand.parse(Self.arguments(for: argument))
             let configuration = Configuration()
@@ -78,7 +78,7 @@ final class Periphery38CLIContractTest: XCTestCase {
             checked += 1
         }
 
-        XCTAssertEqual(checked, 43)
+        XCTAssertEqual(checked, 48)
     }
 
     func testHiddenNoColorOf38StillParses() throws {
@@ -108,21 +108,6 @@ final class Periphery38CLIContractTest: XCTestCase {
         XCTAssertEqual(configuration.buildArguments, ["-c", "release"])
     }
 
-    /// 3.8 ran the Bazel mode; it was removed in 3.13.0. The options are still recognised, so that
-    /// they fail with an explicit message and exit status 1 instead of an unknown option error.
-    func testRemovedBazelOptionsOf38FailWithTheRemovalMessage() throws {
-        let scan = try XCTUnwrap(cli.command("scan"))
-        let bazel = scan.arguments.filter { $0.names.first.map(Self.removedBazelOptions.contains) == true }
-        XCTAssertEqual(bazel.count, Self.removedBazelOptions.count)
-
-        for argument in bazel {
-            XCTAssertThrowsError(try PeripheryCommand.parseAsRoot(["scan"] + Self.arguments(for: argument))) { error in
-                XCTAssertTrue(PeripheryCommand.message(for: error).contains("Bazel support was removed in 3.13.0"), "\(argument.names[0])")
-                XCTAssertEqual(PeripheryCommand.exitCode(for: error).rawValue, 1, "\(argument.names[0])")
-            }
-        }
-    }
-
     func testParseErrorsKeepTheExitStatusOf38() throws {
         let codes = try Periphery38Contract.decode(Contract38ExitCodes.self, from: "exit-codes.json")
 
@@ -140,8 +125,6 @@ final class Periphery38CLIContractTest: XCTestCase {
     }
 
     // MARK: - Private
-
-    private static let removedBazelOptions: Set = ["--bazel", "--bazel-filter", "--bazel-query", "--bazel-index-store", "--bazel-check-visibility"]
 
     /// A valid use of the option: the flag alone, or the option with one value, or two for a repeated option.
     private static func arguments(for argument: Contract38Argument) -> [String] {

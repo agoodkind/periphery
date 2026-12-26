@@ -35,12 +35,6 @@ final class ExitCodesEndToEndTest: XCTestCase {
         try assertStatuses(["scan"], v1: 1, v2: 2)
     }
 
-    func testBazelKeyExitsWithTwo() throws {
-        try write(".periphery.yml", "bazel: true\n")
-
-        try assertStatuses(["scan"], v1: 1, v2: 2, message: "Bazel support was removed")
-    }
-
     func testRefusedPathExitsWithTwo() throws {
         try assertStatuses(["scan", "--write-results", "missing/results.txt"], v1: 1, v2: 2, message: "does not exist")
     }

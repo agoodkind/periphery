@@ -185,8 +185,8 @@ public struct ContextualLogger: Sendable {
         logger.debug("[\(context)] \(text)")
     }
 
-    public func warn(_ text: String) {
-        logger.warn(text)
+    public func warn(_ text: String, canQuiet: Bool = true) {
+        logger.warn(text, canQuiet: canQuiet)
     }
 
     public func beginInterval(_ name: StaticString) -> SignpostInterval {

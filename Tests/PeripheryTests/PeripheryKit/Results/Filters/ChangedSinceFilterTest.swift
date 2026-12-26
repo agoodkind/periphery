@@ -28,7 +28,7 @@ final class ChangedSinceFilterTest: XCTestCase {
 
     @discardableResult
     private func git(_ args: String..., in directory: URL? = nil) throws -> String {
-        try shell.exec(["git", "-C", (directory ?? root).path] + args)
+        try TestGit.run(args, in: FilePath((directory ?? root).path))
     }
 
     private func write(_ lines: [String], to name: String) throws {
@@ -45,9 +45,6 @@ final class ChangedSinceFilterTest: XCTestCase {
     /// Two commits: the first adds `Sources/A.swift` and `Sources/B.swift`, the second changes line 5 of `A.swift`.
     private func makeRepository() throws {
         try git("init", "-q")
-        try git("config", "user.name", "Test")
-        try git("config", "user.email", "test@example.com")
-        try git("config", "commit.gpgsign", "false")
         try write(Self.tenLines, to: "Sources/A.swift")
         try write(Self.tenLines, to: "Sources/B.swift")
         try commit("first")

@@ -1,4 +1,5 @@
 import Foundation
+import SystemPackage
 @testable import TestShared
 import XCTest
 
@@ -118,9 +119,8 @@ final class ScanOutputStreamsTest: XCTestCase {
 
     func testQuietPrintsNothingWhenChangedSinceLeavesNoResult() throws {
         let package = try Self.package.get()
-        for arguments in [["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base"]] {
-            let git = try runCapturingOutput(URL(fileURLWithPath: "/usr/bin/git"), arguments, currentDirectoryURL: package, outputDirectory: outputDirectory)
-            XCTAssertEqual(git.status, 0, "git \(arguments)")
+        for arguments in [["init", "-q"], ["add", "-A"], ["commit", "-qm", "base"]] {
+            try TestGit.run(arguments, in: FilePath(package.path))
         }
         addTeardownBlock { try? FileManager.default.removeItem(at: package.appendingPathComponent(".git")) }
 

@@ -43,3 +43,8 @@ baseline: baseline.json
 write_baseline: baseline-out.json
 write_results: results.json
 generic_project_config: generic.json
+bazel: true
+bazel_filter: ^//App
+bazel_query: deps(//...)
+bazel_index_store: bazel-index
+bazel_check_visibility: true

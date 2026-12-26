@@ -555,21 +555,47 @@ public final class LocalizedStringSyntaxVisitor: PeripherySyntaxVisitor {
         if let memberAccess = node.calledExpression.as(MemberAccessExprSyntax.self),
            Self.bundleLookupNames.contains(memberAccess.declName.baseName.text)
         {
-            return Self.isModuleBundle(memberAccess.base) ? .module : .unknown
+            return Self.bundleScope(of: memberAccess.base)
         }
 
-        let bundle = node.arguments.first { $0.label?.text == "bundle" }?.expression
-        return Self.isModuleBundle(bundle) ? .module : .unknown
+        if let bundle = node.arguments.first(where: { $0.label?.text == "bundle" }) {
+            return Self.bundleScope(of: bundle.expression)
+        }
+        if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "NSLocalizedString" {
+            return .main
+        }
+
+        // `Text(LocalizedStringKey(key), bundle: .module)`: the enclosing `Text` gives the bundle.
+        var parent = node.parent
+        while let current = parent {
+            if let call = current.as(FunctionCallExprSyntax.self) {
+                guard call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Text" else { return .unknown }
+                guard let bundle = call.arguments.first(where: { $0.label?.text == "bundle" }) else { return .main }
+
+                return Self.bundleScope(of: bundle.expression)
+            }
+            if current.is(CodeBlockItemSyntax.self) || current.is(VariableDeclSyntax.self) {
+                return .unknown
+            }
+            parent = current.parent
+        }
+        return .unknown
     }
 
-    /// `.module` or `Bundle.module`.
-    private static func isModuleBundle(_ expression: ExprSyntax?) -> Bool {
+    /// The scope of `.module`, `.main`, the same members of `Bundle`, and `nil`, which stands for the main bundle.
+    private static func bundleScope(of expression: ExprSyntax?) -> LocalizedStringUnresolvedKey.BundleScope {
+        if expression?.is(NilLiteralExprSyntax.self) == true {
+            return .main
+        }
         guard let memberAccess = expression?.as(MemberAccessExprSyntax.self),
-              memberAccess.declName.baseName.text == "module"
-        else { return false }
-        guard let base = memberAccess.base else { return true }
+              memberAccess.base == nil || memberAccess.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Bundle"
+        else { return .unknown }
 
-        return base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Bundle"
+        switch memberAccess.declName.baseName.text {
+        case "module": return .module
+        case "main": return .main
+        default: return .unknown
+        }
     }
 
     private func insertLiteral(_ expression: ExprSyntax) {

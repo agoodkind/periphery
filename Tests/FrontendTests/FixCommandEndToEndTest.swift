@@ -1,5 +1,6 @@
 #if os(macOS)
     import Foundation
+    import SystemPackage
     @testable import TestShared
     import XCTest
 
@@ -172,22 +173,22 @@
             """, to: "Sources/Kit/Titles.swift")
             try commitAll()
 
-            let dryRun = try run(["fix"])
+            let dryRun = try run(["fix", "--no-retain-runtime-localized-keys"])
             XCTAssertEqual(dryRun.status, 0, dryRun.stderr)
             XCTAssertTrue(dryRun.stdout.hasPrefix("--- a/Sources/Kit/Localizable.xcstrings\n"), dryRun.stdout)
             XCTAssertTrue(dryRun.stderr.contains("Titles.swift:4:"), dryRun.stderr)
             XCTAssertTrue(dryRun.stderr.contains("pass '--allow-runtime-keys'"), dryRun.stderr)
 
-            let refused = try run(["fix", "--apply"])
+            let refused = try run(["fix", "--no-retain-runtime-localized-keys", "--apply"])
             XCTAssertNotEqual(refused.status, 0)
             XCTAssertTrue(refused.stderr.contains("'--apply' could remove keys in use"), refused.stderr)
             XCTAssertEqual(try read("Sources/Kit/Localizable.xcstrings"), Self.localizable)
 
-            let declared = try run(["fix", "--localized-string-key-patterns", "title_*"])
+            let declared = try run(["fix", "--no-retain-runtime-localized-keys", "--localized-string-key-patterns", "title_*"])
             XCTAssertEqual(declared.status, 0, declared.stderr)
             XCTAssertFalse(declared.stderr.contains("pass '--allow-runtime-keys'"), declared.stderr)
 
-            let allowed = try run(["fix", "--apply", "--allow-runtime-keys"])
+            let allowed = try run(["fix", "--no-retain-runtime-localized-keys", "--apply", "--allow-runtime-keys"])
             XCTAssertEqual(allowed.status, 0, allowed.stderr)
             XCTAssertEqual(try read("Sources/Kit/Localizable.xcstrings"), Self.catalog(["used_key"]))
         }
@@ -343,9 +344,8 @@
                     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                     try contents.write(to: url, atomically: true, encoding: .utf8)
                 }
-                for arguments in [["init", "-q", "-b", "main"], ["add", "-A"], ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.com", "commit", "-q", "--no-gpg-sign", "-m", "dependency"]] {
-                    let output = try runCapturingOutput(URL(fileURLWithPath: "/usr/bin/env"), ["git", "-C", dependency.path] + arguments, outputDirectory: outputDirectory)
-                    XCTAssertEqual(output.status, 0, String(bytes: output.stderr, encoding: .utf8) ?? "")
+                for arguments in [["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "dependency"]] {
+                    try TestGit.run(arguments, in: FilePath(dependency.path))
                 }
             }
             let scratch = Self.root.appendingPathComponent("scratch").path
@@ -398,12 +398,11 @@
 
         private func commitAll() throws {
             try git("add", "-A")
-            try git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.com", "commit", "-q", "--no-gpg-sign", "-m", "fixture")
+            try git("commit", "-q", "-m", "fixture")
         }
 
         private func git(_ arguments: String...) throws {
-            let output = try runCapturingOutput(URL(fileURLWithPath: "/usr/bin/env"), ["git", "-C", package.path] + arguments, outputDirectory: outputDirectory)
-            XCTAssertEqual(output.status, 0, String(bytes: output.stderr, encoding: .utf8) ?? "")
+            try TestGit.run(arguments, in: FilePath(package.path))
         }
     }
 #endif

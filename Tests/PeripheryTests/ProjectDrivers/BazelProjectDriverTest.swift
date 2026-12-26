@@ -40,6 +40,7 @@ final class BazelProjectDriverTest: XCTestCase {
 
     func testRunPassesOutputPathAndBuildArgumentsAsLiteralArguments() {
         configuration.buildArguments = ["--config=ci", "--define=x=$(id) 'y'"]
+        configuration.bazelScanArguments = ["--write-results", "/tmp/results.json"]
 
         let arguments = driver.runArguments(outputPath: "/Users/me/Caches/periphery/bazel")
 
@@ -52,6 +53,9 @@ final class BazelProjectDriverTest: XCTestCase {
             "--config=ci",
             "--define=x=$(id) 'y'",
             "@periphery_generated//:scan",
+            "--",
+            "--write-results",
+            "/tmp/results.json",
         ])
     }
 

@@ -115,8 +115,8 @@ final class SPMLocalPackageOutsideTest: SPMSourceGraphTestCase {
         """, to: "Beside/Sources/Beside/BesideUsesDeep.swift")
         try writePackage("Fetched", at: "Fetched", source: dependencySource("Fetched"))
         let repository = FilePath(directory.path).appending("Fetched")
-        for arguments in [["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init"], ["-c", "tag.gpgsign=false", "tag", "1.0.0"]] {
-            _ = try Git.run(arguments, in: repository)
+        for arguments in [["init", "-q"], ["add", "."], ["commit", "-q", "-m", "init"], ["tag", "1.0.0"]] {
+            try TestGit.run(arguments, in: repository)
         }
         try writePackage("Under", at: "Root/Local/Under", dependencies: [("../../../Deep", "Deep")], source: """
         import Deep

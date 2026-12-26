@@ -6,8 +6,10 @@ final class SPMProjectTest: SPMSourceGraphTestCase {
     override static func setUp() {
         super.setUp()
 
+        let configuration = Configuration()
+        configuration.retainRuntimeLocalizedKeys = false
         build(projectPath: SPMProjectPath)
-        index(configuration: Configuration())
+        index(configuration: configuration)
     }
 
     func testMainEntryFile() {
@@ -47,15 +49,15 @@ final class SPMProjectTest: SPMSourceGraphTestCase {
             // Literal prefix of a `+` concatenation or of an interpolation passed to a `String` key parameter.
             assertReferenced(.localizedString("spm_prefix.alpha"))
             assertReferenced(.localizedString("spm_interpolated.beta"))
-            // Main bundle lookup: matched in every catalog.
-            assertReferenced(.localizedString("spm_main_bundle.gamma"))
+            // Main bundle lookup: it cannot find the keys of a catalog in the bundle of a package target.
+            assertNotReferenced(.localizedString("spm_main_bundle.gamma"))
             // The literal branch of a ternary mixing a literal and a runtime key is used.
             assertReferenced(.localizedString("dyn_mixed_known_key"))
         }
     #endif
 
     #if os(macOS)
-        func testUnprefixedRuntimeLookup_doesNotRetainEveryKeyByDefault() {
+        func testUnprefixedRuntimeLookup_doesNotRetainEveryKeyWhenSwitchedOff() {
             // `NSLocalizedString(keyName, bundle: .module)` may look up any key: without
             // `retain_runtime_localized_keys`, only the keys spelled as a literal of its file are retained, not
             // `dyn_runtime_key`, a literal of another module (`Frontend`).

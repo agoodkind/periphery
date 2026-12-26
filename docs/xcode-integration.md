@@ -1,12 +1,12 @@
 ---
-description: Run periphery from Xcode: an aggregate target with a run script that builds the index store and shows unused code as warnings in the issue navigator.
+description: Run Periphery from Xcode: an aggregate target with a run script that builds the index store and shows unused code as warnings in the issue navigator.
 ---
 
 # Xcode integration
 
-Results of the `xcode` format show up as warnings in Xcode, next to the code they point at. This page adds an aggregate target that runs periphery from a scheme.
+Results of the `xcode` format show up as warnings in Xcode, next to the code they point at. This page adds an aggregate target that runs Periphery from a scheme.
 
-Before setting up Xcode integration, get periphery working in a terminal, as Xcode will run the same command. Your project may need the `-destination` argument of `xcodebuild`; pass it after `--`, e.g. `periphery scan ... -- -destination "generic/platform=iOS Simulator"`.
+Before setting up Xcode integration, get Periphery working in a terminal, as Xcode will run the same command. Your project may need the `-destination` argument of `xcodebuild`; pass it after `--`, e.g. `periphery scan ... -- -destination "generic/platform=iOS Simulator"`.
 
 ## Step 1: Create an aggregate target
 
@@ -24,7 +24,7 @@ In the **Build Phases** section, click the + button to add a new Run Script phas
 
 ![Adding a Run Script phase to the target](../assets/xcode-integration/3.png)
 
-Copy your periphery command into the script input.
+Copy your Periphery command into the script input.
 
 > [!TIP]
 > 1. Include the `--format xcode` option so that results are always formatted for Xcode.
@@ -32,7 +32,7 @@ Copy your periphery command into the script input.
 > 3. Keep the command on one line, or end each line but the last with `\`: a line break ends a shell command, so an argument on the next line, such as the value of `-destination`, would be lost.
 > 4. To silence Xcode's warning that the script runs during every build, clear _Based on dependency analysis_: the scan has no output files, so it should run every time.
 
-![The periphery command in the Run Script phase](../assets/xcode-integration/4.png)
+![The Periphery command in the Run Script phase](../assets/xcode-integration/4.png)
 
 ### Ready-to-paste script
 
@@ -113,7 +113,7 @@ xcodebuild build \
   --format xcode
 ```
 
-`--skip-build` without `--index-store-path` finds the DataStore in DerivedData on its own (since 3.12.2). The shortened form depends on the default DerivedData location: periphery looks for `~/Library/Developer/Xcode/DerivedData/<ProjectName>-*/Index.noindex/DataStore` (or `Index/DataStore`), using the most recently modified match, so the project must have been built by Xcode there. If it is, the last command can be shortened to:
+`--skip-build` without `--index-store-path` finds the DataStore in DerivedData on its own (since 3.12.2). The shortened form depends on the default DerivedData location: Periphery looks for `~/Library/Developer/Xcode/DerivedData/<ProjectName>-*/Index.noindex/DataStore` (or `Index/DataStore`), using the most recently modified match, so the project must have been built by Xcode there. If it is, the last command can be shortened to:
 
 ```sh
 "$PERIPHERY" scan --skip-build --format xcode
@@ -121,7 +121,7 @@ xcodebuild build \
 
 ## Step 3: Disable user script sandboxing
 
-Disable **User Script Sandboxing** for the Run Script phase: periphery needs to read your project's index store and source files, which Xcode's default sandbox blocks. Set the `ENABLE_USER_SCRIPT_SANDBOXING` build setting to `No` for the periphery aggregate target.
+Disable **User Script Sandboxing** for the Run Script phase: Periphery needs to read your project's index store and source files, which Xcode's default sandbox blocks. Set the `ENABLE_USER_SCRIPT_SANDBOXING` build setting to `No` for the Periphery aggregate target.
 
 ![Disabling User Script Sandboxing in the build settings](../assets/xcode-integration/5.png)
 
@@ -132,8 +132,8 @@ The new scheme is now in the scheme menu. Select it and run it.
 > [!TIP]
 > For others on your team to use the scheme, mark it as _Shared_: choose _Manage Schemes..._ and select the _Shared_ checkbox next to the new scheme. The scheme definition can then be checked into source control.
 
-![Selecting the periphery scheme and running it](../assets/xcode-integration/6.png)
+![Selecting the Periphery scheme and running it](../assets/xcode-integration/6.png)
 
 The results appear as warnings in the Issue navigator, grouped by file, and next to the code in the editor.
 
-![periphery results as Xcode warnings in the Issue navigator](../assets/xcode-integration/7.png)
+![Periphery results as Xcode warnings in the Issue navigator](../assets/xcode-integration/7.png)

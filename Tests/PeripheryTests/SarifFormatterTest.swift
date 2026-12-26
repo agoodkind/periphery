@@ -167,7 +167,7 @@ final class SarifFormatterTest: XCTestCase {
         for rule in rules {
             let uri = try XCTUnwrap(rule["helpUri"] as? String)
             XCTAssertTrue(uri.hasPrefix(SarifFormatter.helpBaseUri), uri)
-            let parts = uri.dropFirst(SarifFormatter.helpBaseUri.count).split(separator: "/#", maxSplits: 1).map(String.init)
+            let parts = uri.dropFirst(SarifFormatter.helpBaseUri.count).split(separator: ".md#", maxSplits: 1).map(String.init)
             XCTAssertEqual(parts.count, 2, "\(uri) names no page and section")
             guard parts.count == 2 else { continue }
 

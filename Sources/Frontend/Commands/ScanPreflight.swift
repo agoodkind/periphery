@@ -54,16 +54,6 @@ enum ScanPreflight {
         return warnings
     }
 
-    /// Describes the options that 4.0 stops honouring for the kind of project scanned.
-    static func deprecationWarnings(of configuration: Configuration, projectKind: ProjectKind) -> [String] {
-        guard case .xcode = projectKind, configuration.$disablePlatformConditionalRetention.isGiven else { return [] }
-
-        // The 4.0 preview's own warning replaces this one.
-        guard PreviewDefaults.platformRetentionWarning(for: configuration, projectKind: projectKind) == nil else { return [] }
-
-        return ["'disable_platform_conditional_retention' ('--disable-platform-conditional-retention') has no effect on Xcode projects from periphery 4.0, which scans each platform instead; it stays for Swift packages."]
-    }
-
     /// Checks the baseline and the output destinations, and returns the decoded baseline for filtering.
     static func validatePaths(of configuration: Configuration) throws -> Baseline? {
         try validateBaselineOptions(of: configuration)

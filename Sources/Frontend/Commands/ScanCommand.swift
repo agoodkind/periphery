@@ -242,13 +242,9 @@ struct ScanCommand: ParsableCommand {
         let swiftVersion = try SwiftVersion(shell: shell)
         logger.debug(swiftVersion.fullVersion)
         try swiftVersion.validateVersion()
-        if let note = swiftVersion.nextMajorMinimumNote {
-            logger.warn(note, canQuiet: false)
-        }
 
         let project = try makeProject(configuration: configuration, shell: shell, logger: logger)
         PreviewDefaults.applyPlatformConditionalRetention(to: configuration, projectKind: project.kind)
-        ScanPreflight.deprecationWarnings(of: configuration, projectKind: project.kind).forEach { logger.warn($0, canQuiet: false) }
         if let warning = PreviewDefaults.platformRetentionWarning(for: configuration, projectKind: project.kind) {
             logger.warn(warning, canQuiet: false)
         }
@@ -291,6 +287,16 @@ struct ScanCommand: ParsableCommand {
         try checkExitStatus(reportedResultCount: reportedResults.count, staleEntryCount: outputFilter.staleBaselineEntries.count, configuration: configuration)
     }
 
+    private var bazelScanArguments: [String] {
+        let paths = [
+            ("--write-results", resultsOptions.writeResults),
+            ("--write-baseline", baselineOptions.writeBaseline),
+            ("--baseline", baselineOptions.baseline),
+        ]
+        return paths.flatMap { name, path in path.map { [name, $0.string] } ?? [] }
+            + resultsOptions.explain.flatMap { ["--explain", $0] }
+    }
+
     private func changeToProjectRoot() throws -> FilePath {
         try Self.changeToProjectRoot(projectOptions.projectRoot)
     }
@@ -328,6 +334,7 @@ struct ScanCommand: ParsableCommand {
         configuration.guidedSetup = projectOptions.setup
         configuration.explain = resultsOptions.explain
         configuration.printCommands = buildOptions.printCommands
+        configuration.bazelScanArguments = bazelScanArguments
         configuration.projectRoot = projectRoot
         apply(to: configuration)
         let previewDefaults = PreviewDefaults.apply(to: configuration, projectKind: PreviewDefaults.projectKind(of: configuration))

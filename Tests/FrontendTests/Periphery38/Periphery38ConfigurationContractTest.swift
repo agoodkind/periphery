@@ -27,7 +27,7 @@ final class Periphery38ConfigurationContractTest: XCTestCase {
     }
 
     func testThe38KeysAreAllListed() {
-        XCTAssertEqual(contract.keys.count + contract.removedBazelKeys.count, 50)
+        XCTAssertEqual(contract.keys.count, 50)
     }
 
     func testEveryKeyOf38LoadsFromPeripheryYmlWithItsTypeAndValue() throws {
@@ -75,18 +75,6 @@ final class Periphery38ConfigurationContractTest: XCTestCase {
         XCTAssertTrue(configuration.strict)
     }
 
-    /// 3.8 ran the Bazel mode; it was removed in 3.13.0. Its keys fail the load with an explicit
-    /// message instead of being reported as unknown.
-    func testRemovedBazelKeysOf38FailTheLoadWithTheRemovalMessage() throws {
-        for key in contract.removedBazelKeys.keys.sorted() {
-            let path = try writeFile("\(key): true\n", named: ".periphery.yml", in: directory)
-
-            XCTAssertThrowsError(try Configuration().load(from: path) { _ in }, key) { error in
-                XCTAssertTrue("\(error)".contains("Bazel support was removed in 3.13.0"), "\(key): \(error)")
-            }
-        }
-    }
-
     // MARK: - Private
 
     private func isCompatible(_ kind: SettingValueKind, with type: String) -> Bool {
@@ -95,6 +83,8 @@ final class Periphery38ConfigurationContractTest: XCTestCase {
             return [.bool, .boolOrStringList].contains(kind)
         case "[String]":
             return [.stringList, .reportExclude].contains(kind)
+        case "String?":
+            return kind == .string
         case "FilePath?":
             return kind == .path
         case "[FilePath]":

@@ -1,10 +1,10 @@
 ---
-description: Keep code on purpose with periphery comment commands: ignore a declaration, a file or parameters, explain why, and override the reported kind and location.
+description: Keep code on purpose with Periphery comment commands: ignore a declaration, a file or parameters, explain why, and override the reported kind and location.
 ---
 
 # Comment commands
 
-Some code is meant to stay even though nothing reaches it yet: an API waiting for its first caller, a hook called by a tool periphery cannot see. Comment commands in the source keep such declarations out of the results, next to the code they describe.
+Some code is meant to stay even though nothing reaches it yet: an API waiting for its first caller, a hook called by a tool Periphery cannot see. Comment commands in the source keep such declarations out of the results, next to the code they describe.
 
 Every command is written `// periphery:<command>`. The `// periphery:` prefix keeps working and is equivalent for every command below.
 
@@ -54,7 +54,7 @@ class MyClass {}
 
 ## Superfluous ignore comments
 
-An ignore comment on a declaration that is referenced ignores nothing, and periphery reports it so that comments do not outlive their reason. See [Superfluous ignore comments](analysis.md#superfluous-ignore-comments).
+An ignore comment on a declaration that is referenced ignores nothing, and Periphery reports it so that comments do not outlive their reason. See [Superfluous ignore comments](analysis.md#superfluous-ignore-comments).
 
 ## Override the result kind and location
 

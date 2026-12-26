@@ -4,6 +4,7 @@ import Foundation
 import Logger
 import Shared
 import SystemPackage
+@testable import TestShared
 import XCTest
 
 final class GuidedSetupSaveTest: XCTestCase {

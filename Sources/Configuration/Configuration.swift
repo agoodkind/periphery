@@ -132,7 +132,7 @@ public final class Configuration {
     @Setting(key: "localized_string_key_literal_match", defaultValue: false)
     public var localizedStringKeyLiteralMatch: Bool
 
-    @Setting(key: "retain_runtime_localized_keys", defaultValue: false)
+    @Setting(key: "retain_runtime_localized_keys", defaultValue: true)
     public var retainRuntimeLocalizedKeys: Bool
 
     @Setting(key: "superfluous_ignore_comments", defaultValue: true)
@@ -294,6 +294,10 @@ public final class Configuration {
     // Non user facing.
     public var guidedSetup: Bool = false
     public var projectRoot: FilePath = .init()
+
+    /// The options that Bazel mode gives to the scan that Bazel runs. The saved configuration cannot replace them: a
+    /// path from a configuration file must be inside the project, a path that the user types may be anywhere.
+    public var bazelScanArguments: [String] = []
 
     /// The declarations to explain (`--explain`, command line only): names, USRs, result ids (`p2_…`) or `file:line` locations.
     public var explain: [String] = []

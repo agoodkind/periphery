@@ -98,7 +98,8 @@ public struct IndexPipeline {
         }
 
         if !plan.xcStringsPaths.isEmpty, !configuration.disableUnusedLocalizedStringAnalysis {
-            try GeneratedStringSymbolsIndexer(files: generatedStringSymbolFiles, graph: graph, logger: logger).perform()
+            graph.withLock { $0.addNonMainBundleCatalogs(plan.nonMainBundleCatalogs) }
+            try GeneratedStringSymbolsIndexer(files: generatedStringSymbolFiles, graph: graph, logger: logger, configuration: configuration).perform()
             try XCStringsIndexer(
                 files: plan.xcStringsPaths,
                 modulesByFile: plan.xcStringsModules,

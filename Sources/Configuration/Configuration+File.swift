@@ -50,7 +50,6 @@ public extension Configuration {
             .map { (key: "\($0.key.base)", value: $0.value, isString: $0.key.base is String) }
             .sorted { $0.key < $1.key }
 
-
         // The modules `retain_public` lists, which `retain_public_modules`, read after it, must not replace.
         var modulesListedByRetainPublic: [String]?
 

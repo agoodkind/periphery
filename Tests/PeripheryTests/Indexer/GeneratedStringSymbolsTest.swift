@@ -37,8 +37,27 @@ final class GeneratedStringSymbolsTest: XCTestCase {
         XCTAssertNil(GeneratedStringSymbolsIndexer.extendingModule(ofUsr: "s:7SwiftUI4TextV"))
     }
 
-    func testDoesNotRetainCataloguesWhenGeneratedSourceIsMissing() throws {
-        let graph = SourceGraph(configuration: Configuration(), logger: logger)
+    func testRetainsKeysOfTheOwningModuleWhenGeneratedSourceIsMissing() throws {
+        let graph = try graphWithUnmappedSymbol(configuration: Configuration())
+
+        XCTAssertEqual(graph.runtimeLocalizedStringKeyPrefixesByModule, ["Owner": [""]])
+        XCTAssertEqual(graph.runtimeLocalizedStringKeyPrefixes, [])
+    }
+
+    func testDoesNotRetainCataloguesWhenGeneratedSourceIsMissingAndRuntimeKeysAreNotRetained() throws {
+        let configuration = Configuration()
+        configuration.retainRuntimeLocalizedKeys = false
+        let graph = try graphWithUnmappedSymbol(configuration: configuration)
+
+        XCTAssertEqual(graph.runtimeLocalizedStringKeyPrefixesByModule, [:])
+        XCTAssertEqual(graph.runtimeLocalizedStringKeyPrefixes, [])
+    }
+
+    // MARK: - Private
+
+    /// A graph with a reference to a symbol of the module `Owner` that no generated file declares.
+    private func graphWithUnmappedSymbol(configuration: Configuration) throws -> SourceGraph {
+        let graph = SourceGraph(configuration: configuration, logger: logger)
         let location = Location(file: SourceFile(path: FilePath("/tmp/App/View.swift"), modules: ["Client"]), line: 1, column: 1)
         graph.add(Reference(
             name: "ownerTitle",
@@ -49,13 +68,10 @@ final class GeneratedStringSymbolsTest: XCTestCase {
         ))
         let mutex = SourceGraphMutex(graph: graph)
 
-        try GeneratedStringSymbolsIndexer(files: [:], graph: mutex, logger: logger.contextualized(with: "test")).perform()
+        try GeneratedStringSymbolsIndexer(files: [:], graph: mutex, logger: logger.contextualized(with: "test"), configuration: configuration).perform()
 
-        XCTAssertEqual(graph.runtimeLocalizedStringKeyPrefixesByModule, [:])
-        XCTAssertEqual(graph.runtimeLocalizedStringKeyPrefixes, [])
+        return graph
     }
-
-    // MARK: - Private
 
     private let logger = Logger(quiet: true, verbose: false, colorMode: .never)
 }

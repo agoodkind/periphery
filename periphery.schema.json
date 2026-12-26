@@ -278,7 +278,7 @@
     "retain_runtime_localized_keys": {
       "description": "Retain every key that a localized string key built at runtime without a literal prefix may look up.",
       "type": "boolean",
-      "default": false
+      "default": true
     },
     "superfluous_ignore_comments": {
       "description": "Report ignore comments that ignore nothing.",
@@ -592,6 +592,28 @@
     "generic_project_config": {
       "description": "Project configuration file for other build systems.",
       "type": "string"
+    },
+    "bazel": {
+      "description": "Scan a Bazel project.",
+      "type": "boolean",
+      "default": false
+    },
+    "bazel_filter": {
+      "description": "Filter pattern applied to the Bazel top-level targets query.",
+      "type": "string"
+    },
+    "bazel_query": {
+      "description": "Query expression used for the Bazel top-level targets, instead of the default query and bazel_filter.",
+      "type": "string"
+    },
+    "bazel_index_store": {
+      "description": "Path to a global index store populated by Bazel, used instead of the individual module stores.",
+      "type": "string"
+    },
+    "bazel_check_visibility": {
+      "description": "Enable Bazel visibility checking.",
+      "type": "boolean",
+      "default": false
     },
     "retain_synthesized_uses": {
       "description": "Retain stored properties of types whose values are described through reflection (print, dump, String(describing:), interpolation).",

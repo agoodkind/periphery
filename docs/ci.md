@@ -1,16 +1,16 @@
 ---
-description: Run periphery in continuous integration: GitHub Actions annotations, SARIF code scanning, GitLab Code Quality, pull request checks with --changed-since.
+description: Run Periphery in continuous integration: GitHub Actions annotations, SARIF code scanning, GitLab Code Quality, pull request checks with --changed-since.
 ---
 
 # Continuous integration
 
-In CI, periphery can fail a job when new unused code appears, annotate pull requests, and feed the code scanning or code quality views of your forge.
+In CI, Periphery can fail a job when new unused code appears, annotate pull requests, and feed the code scanning or code quality views of your forge.
 
 ## Reusing the build
 
 If your pipeline has already built the project, e.g. to run tests, skip the build phase with `--skip-build` and give the location of the index store with `--index-store-path`. Replace `<path>` in the examples below with the index store directory of your build, found as described in [Finding the index store](getting-started.md#finding-the-index-store). For a Swift package built by Swift 6.4 or later, the index store is found without `--index-store-path`.
 
-Build in the same job, or restore the build together with the checkout it was made from: if a source file was changed after its index data was written, periphery warns that the results for it may be out of date, and `--strict-index` makes the scan fail instead, see [Index data older than its source](troubleshooting.md#index-data-older-than-its-source). A restored checkout makes every file newer than its index data: record the revision of the build next to it and pass it with `--index-built-from`, so that git decides which files changed, see [Index data restored from another checkout](troubleshooting.md#index-data-restored-from-another-checkout).
+Build in the same job, or restore the build together with the checkout it was made from: if a source file was changed after its index data was written, Periphery warns that the results for it may be out of date, and `--strict-index` makes the scan fail instead, see [Index data older than its source](troubleshooting.md#index-data-older-than-its-source). A restored checkout makes every file newer than its index data: record the revision of the build next to it and pass it with `--index-built-from`, so that git decides which files changed, see [Index data restored from another checkout](troubleshooting.md#index-data-restored-from-another-checkout).
 
 Build every platform and the test targets into the index store you pass: code used only by a target missing from it is reported as unused. `--strict-index-coverage` makes the scan fail when a target, or one of its platforms, has no index data, see [Index data missing a target or a platform](troubleshooting.md#index-data-missing-a-target-or-a-platform).
 
@@ -26,7 +26,7 @@ The `github-actions`, `gitlab-codequality`, `codeclimate` and `sarif` formats al
 
 ## GitHub Actions
 
-The shortest setup is the [periphery action](getting-started.md#github-actions), which installs a release and scans with annotations in one step. To reuse a build, for example the one that ran your tests, install periphery yourself on a macOS runner, build with the index store enabled and scan without building again:
+The shortest setup is the [Periphery action](getting-started.md#github-actions), which installs a release and scans with annotations in one step. To reuse a build, for example the one that ran your tests, install Periphery yourself on a macOS runner, build with the index store enabled and scan without building again:
 
 ```yaml
 - run: brew install agoodkind/tap/periphery
@@ -39,8 +39,6 @@ The shortest setup is the [periphery action](getting-started.md#github-actions),
 ```
 
 The `github-actions` format prints one workflow-command warning per result, which GitHub shows as an annotation on the file. `--baseline` is optional, see [Baselines](baselines.md). For a Swift package on Linux, use a `swift` container (`container: swift:6.4-noble`), build the package, and run the built `periphery` the same way.
-
-What this repository's own CI runs: on a macOS runner (`xcode-27` image, Xcode 27.3, a GitHub preview image), swiftformat and swiftlint in `--strict` mode, a build, a blocking self-scan (`periphery scan --strict --disable-update-check`, configured by the repository's `.periphery.yml`: any new unused code fails the job) and the tests; the build and tests again with the newest Xcode 26.x on the `macos-26` image (pushes to `master` and manual runs only, not pull requests); the tests in the `swift:6.4-noble` and `swift:6.1-noble` containers on `ubuntu-24.04`; the release script tests; and the build and check of the documentation site. The Homebrew install step and the recipe above have not been run on a hosted runner by this repository: adapt them to your runner image, whose macOS and Xcode versions must meet the [requirements](getting-started.md#requirements) of the bottle (otherwise Homebrew builds from source).
 
 ## GitHub code scanning
 
@@ -78,7 +76,7 @@ periphery:
       codequality: gl-code-quality-report.json
 ```
 
-Relative paths are implied by this format. GitLab needs paths relative to the repository root, so pass `--relative-to "$CI_PROJECT_DIR"` when the scanned project is in a subdirectory. This recipe is untested: this repository has no GitLab pipeline, and GitLab runners are Linux or macOS machines of your own, with periphery installed as described in [Install](getting-started.md#install).
+Relative paths are implied by this format. GitLab needs paths relative to the repository root, so pass `--relative-to "$CI_PROJECT_DIR"` when the scanned project is in a subdirectory. This recipe is untested: this repository has no GitLab pipeline, and GitLab runners are Linux or macOS machines of your own, with Periphery installed as described in [Install](getting-started.md#install).
 
 ## Pull request checks
 

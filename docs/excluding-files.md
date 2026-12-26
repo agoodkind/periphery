@@ -1,10 +1,10 @@
 ---
-description: Choose what periphery sees and reports: exclude files from indexing, hide results by file and kind with report_exclude, keep only some paths, retain whole files.
+description: Choose what Periphery sees and reports: exclude files from indexing, hide results by file and kind with report_exclude, keep only some paths, retain whole files.
 ---
 
 # Excluding files
 
-periphery can leave files out at two stages. Files excluded from indexing are invisible: their declarations and references do not exist for the scan. Files excluded from the results are still explored, so what they reference stays used, but nothing is reported in them.
+Periphery can leave files out at two stages. Files excluded from indexing are invisible: their declarations and references do not exist for the scan. Files excluded from the results are still explored, so what they reference stays used, but nothing is reported in them.
 
 Every exclusion option accepts a Bash v4-style path glob, either absolute or relative to your project directory. Give several globs separated by spaces, e.g. `--report-exclude "Sources/Single.swift" "**/Generated/*.swift" "**/*.{xib,storyboard}"`.
 
@@ -47,7 +47,7 @@ The result annotations are:
 
 ## Excluding indexed files
 
-Excluding files from indexing means that the declarations and references they contain are not seen by periphery, which behaves as if the files did not exist. A declaration used only from an excluded file is therefore reported as unused.
+Excluding files from indexing means that the declarations and references they contain are not seen by Periphery, which behaves as if the files did not exist. A declaration used only from an excluded file is therefore reported as unused.
 
 - `--exclude-targets "TargetA" "TargetB"` (`exclude_targets`) excludes all source files of the given targets, named by target or module name: `My-Lib` and `My_Lib` both name a SwiftPM target `My-Lib`. A warning names each entry that matches no target of the project; such an entry still leaves out the index data of a module of that name.
 - `--exclude-tests` (`exclude_tests`) excludes all test targets.

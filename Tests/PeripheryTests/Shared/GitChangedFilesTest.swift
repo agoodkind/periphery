@@ -18,7 +18,7 @@ final class GitChangedFilesTest: XCTestCase {
 
     @discardableResult
     private func git(_ arguments: String...) throws -> String {
-        try Git.run(arguments, in: root)
+        try TestGit.run(arguments, in: root)
     }
 
     private func write(_ content: String, to name: String) throws {
@@ -31,9 +31,6 @@ final class GitChangedFilesTest: XCTestCase {
 
     func testListsAddedModifiedModeAndRenamedFilesButNotStatOnlyChanges() throws {
         try git("init", "-q")
-        try git("config", "user.name", "Test")
-        try git("config", "user.email", "test@example.com")
-        try git("config", "commit.gpgsign", "false")
         for name in ["modified", "stat", "mode", "renamed"] {
             try write("\(name)\n", to: name)
         }
