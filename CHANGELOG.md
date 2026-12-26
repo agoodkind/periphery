@@ -1,36 +1,126 @@
 # Changelog
 
-GitHub automatically generates release notes for new versions in [Releases](https://github.com/agoodkind/periphery/releases). This file requires manual updates.
+New releases in [Releases](https://github.com/agoodkind/periphery/releases) publish the matching version section from this file when present, and fall back to GitHub's generated release notes otherwise.
 
-## Unreleased
+## 3.10.0-agoodkind.1 (2026-12-26)
 
-This release includes [Outskirts](https://github.com/tiny-earth-moon/outskirts) 3.35.0, the later name of `tiny-earth-moon/periphery`. The Outskirts changelog lists each change from 3.11.0. This fork keeps the Periphery name and Bazel support.
+3.10.0-agoodkind.1 merges [Outskirts](https://github.com/tiny-earth-moon/outskirts) 3.35.0, the later name of `tiny-earth-moon/periphery`, while keeping the `periphery` command name, Bazel project mode, and bundle-scoped String Catalog protection. See the [Outskirts changelog](https://github.com/tiny-earth-moon/outskirts/blob/master/CHANGELOG.md) for every individual release note from 3.11.0 through 3.35.0. Projects with platform-conditional code, external local Swift packages, or configuration file output paths outside the project directory may see changed results or errors.
 
-##### Breaking
+##### Upgrade notes
 
-- Name-based retention for platform conditional code (`#if os(...)`) is off by default. Pass `--no-disable-platform-conditional-retention` to turn it on.
-- Commands that Periphery runs, such as the build and Git, do not receive standard input. A build that asks a question fails instead of waiting.
-- Build caches use new folder names. The first scan after the update builds the project again.
-- Local Swift packages outside the directory of the scanned package are not analyzed. Use `--include-local-packages` to add them.
-- A path that comes from a configuration file for results or baselines must be inside the project. Pass the path on the command line to write elsewhere.
+- Name-based retention for platform-conditional code (`#if os(...)`) is off by default. Pass `--no-disable-platform-conditional-retention` to restore the previous behavior.
+- Commands that Periphery runs, including build tools and Git, do not receive standard input. A build step that prompts interactively fails instead of waiting.
+- Build caches use new directory names. The first scan after upgrading builds the project again.
+- Swift packages no longer analyze local packages outside the scanned package directory (`.package(path: "../Shared")`) by default. Scan those packages separately or list them with `--include-local-packages` (`include_local_packages`).
+- Results and baseline paths specified in a configuration file must stay inside the project directory. Pass `--write-results` or `--write-baseline` on the command line to write outside the project.
 
 ##### Enhancements
 
-- Show why a declaration is reported, used, or retained with `periphery scan --explain`.
-- Remove unused String Catalog keys and unused imports with `periphery fix`.
-- Report only results in files or lines that changed with `--changed-since` and `--changed-lines`.
-- Write SARIF, `json-v2`, and `agent` reports.
-- Find code that only tests use, unused asset catalog images and colors, unused Metal functions, redundant `open`, and missing `final`.
-- Check, print, and migrate the configuration with `periphery config`. Editors can validate the file with `periphery.schema.json`.
-- Reuse the index of an existing build with `--derived-data-path`, and check it with `--strict-index` and `--strict-index-coverage`.
-- Limit the size of the build cache with `--cache-max-size-gb`.
-- Pass Bazel queries to Bazel without a shell, and store the generated Bazel files in a private folder for each user.
+- Explain why a declaration is reported, used, or retained with `periphery scan --explain`.
+- Remove unused String Catalog keys and unused Swift imports with `periphery fix`.
+- Limit reported findings to changed files or lines with `--changed-since` and `--changed-lines`.
+- Add `sarif`, `json-v2`, and `agent` report formats.
+- Report declarations used only by tests (`--report-test-only`), unused asset catalog images and colors, unused Metal functions, redundant `open`, and missing `final`.
+- Validate, print, and migrate configuration files with `periphery config` and `periphery.schema.json`.
+- Reuse an existing build's index with `--derived-data-path`, and enforce index completeness with `--strict-index` and `--strict-index-coverage`.
+- Cap build cache growth with `--cache-max-size-gb`.
+- Build Xcode projects without code coverage by default so schemes that differ on coverage share compiled targets. Pass `-enableCodeCoverage YES` in `build_arguments` to keep coverage enabled.
+- Run Bazel queries without invoking a shell and store generated Bazel workspace files in a private per-user directory.
 
 ##### Bug Fixes
 
-- Do not send the number of lines of code in the project to `api.periphery.pro`.
-- Fix a crash on Linux after a scan finishes. Foundation could abort the process when Periphery closed the network session for its update check.
-- Fix many false positives and crashes in property wrappers, macros, protocol conformances, parameters, and deeply nested code.
+- Stop sending project line counts to `api.periphery.pro`.
+- Fix false positives and crashes across property wrappers, macros, protocol conformances, parameters, constrained extensions, and deeply nested code.
+- Scope runtime String Catalog lookups to the owning module's catalogs in Xcode and Bazel projects, and retain a module's keys with a warning when Xcode's generated string symbols file is missing.
+
+## 3.9.13-agoodkind.1 (2026-12-26)
+
+3.9.13-agoodkind.1 fixes a crash on Linux after scans finish and updates release automation to publish signed Homebrew formula commits and skip duplicate Bazel Central Registry submissions. Scan results are unchanged.
+
+##### Enhancements
+
+- Push Homebrew formula updates to the `periphery-release` branch in `agoodkind/homebrew-tap` so the tap workflow commits them to `main` with a verified GitHub signature ([#28](https://github.com/agoodkind/periphery/pull/28)).
+- Replace JavaScript Bazel Central Registry preflight helpers with Swift checks that skip publishing when a matching version or open registry pull request already exists ([#27](https://github.com/agoodkind/periphery/pull/27)).
+
+##### Bug Fixes
+
+- Keep `URLSession` instances alive until process exit in `UpdateChecker` and `PlanSuggester` so Linux Foundation does not abort with exit code 134 after a clean scan ([#29](https://github.com/agoodkind/periphery/pull/29)).
+
+## 3.9.12-agoodkind.1 (2026-11-01)
+
+3.9.12-agoodkind.1 automates publishing `agoodkind-periphery` releases to the Bazel Central Registry. Scan results are unchanged.
+
+##### Enhancements
+
+- Run Publish to BCR from the release workflow after publishing release assets, stamping the source archive with the `agoodkind-periphery` module name ([#26](https://github.com/agoodkind/periphery/pull/26)).
+
+## 3.9.11-agoodkind.1 (2026-10-31)
+
+3.9.11-agoodkind.1 reads storyboards from every Bazel resource group so controllers referenced outside the first resource bundle are no longer reported as unused.
+
+##### Bug Fixes
+
+- Read storyboard files from every Bazel resource group during Apple application scans ([#23](https://github.com/agoodkind/periphery/pull/23)).
+- Stabilize the latest-release lookup test by validating the reported version and URL instead of comparing two separate requests ([#25](https://github.com/agoodkind/periphery/pull/25)).
+
+## 3.9.10-agoodkind.1 (2026-10-30)
+
+3.9.10-agoodkind.1 reads XIB files from every Bazel resource group so controllers referenced outside the first resource bundle are no longer reported as unused.
+
+##### Bug Fixes
+
+- Read XIB files from every Bazel resource group during Apple application scans ([#22](https://github.com/agoodkind/periphery/pull/22)).
+
+## 3.9.9-agoodkind.1 (2026-10-30)
+
+3.9.9-agoodkind.1 scans Core Data models and mapping models in Bazel applications, retaining classes referenced by those models.
+
+##### Bug Fixes
+
+- Read every Core Data model resource group and mapping model supplied by Bazel, including uppercase model extensions ([#24](https://github.com/agoodkind/periphery/pull/24)).
+
+## 3.9.8-agoodkind.1 (2026-10-30)
+
+3.9.8-agoodkind.1 expands Bazel Apple application scans to embedded frameworks and XPC services across macOS, iOS, tvOS, watchOS, and visionOS. Projects with unused Swift code in embedded frameworks or XPC services may see new results.
+
+##### Enhancements
+
+- Follow embedded Apple framework and XPC service dependencies during Bazel scans ([#21](https://github.com/agoodkind/periphery/pull/21)).
+
+## 3.9.7-agoodkind.1 (2026-10-30)
+
+3.9.7-agoodkind.1 protects localized String Catalog keys used across modules, fixes fork update checks and Bazel guided setup, and reconciles outdated release runs.
+
+##### Enhancements
+
+- Report `development` for unstamped source builds and check `agoodkind/periphery`'s public latest-release redirect instead of the upstream rate-limited API ([#14](https://github.com/agoodkind/periphery/pull/14)).
+- Reconcile stale release workflow runs and create release tags before building ([#20](https://github.com/agoodkind/periphery/pull/20)).
+
+##### Bug Fixes
+
+- Protect String Catalog keys accessed across module boundaries using the resolved resource bundle and key prefix, warning and protecting all keys when the bundle or prefix cannot be determined ([#19](https://github.com/agoodkind/periphery/pull/19)).
+- Ignore Bazel output symlinks when guided setup searches for Xcode projects ([#14](https://github.com/agoodkind/periphery/pull/14)).
+
+## 3.9.6-agoodkind.1 (2026-10-30)
+
+3.9.6-agoodkind.1 retains Xcode generated String Catalog symbols and publishes versioned source archives for SwiftPM and Bazel builds.
+
+##### Enhancements
+
+- Publish a versioned source archive verified with SwiftPM and Bazel before uploading release assets ([#15](https://github.com/agoodkind/periphery/pull/15)).
+- Document fork release history in `CHANGELOG.md` ([#16](https://github.com/agoodkind/periphery/pull/16)) and run the Test workflow on `main` ([#17](https://github.com/agoodkind/periphery/pull/17)).
+
+##### Bug Fixes
+
+- Match Xcode generated String Catalog Swift symbols to catalog keys using compiler records, and protect the owning module's catalogs when generated source is missing ([#18](https://github.com/agoodkind/periphery/pull/18)).
+
+## 3.9.4-agoodkind.1 (2026-10-30)
+
+3.9.4-agoodkind.1 adds Bazel scanning for macOS and iOS Apple applications, private Swift dependencies, and Apple String Catalogs. Bazel projects with private dependencies or invalid String Catalogs may see new results.
+
+##### Enhancements
+
+- Follow private Swift dependency edges and read every String Catalog resource group in Bazel Apple application scans ([#13](https://github.com/agoodkind/periphery/pull/13)).
 
 ## 3.9.3-agoodkind.1 (2026-10-29)
 

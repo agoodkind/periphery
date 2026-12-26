@@ -783,6 +783,44 @@ struct ReleaseContext {
         try lines.write(to: directory.appendingPathComponent("checksums.txt"), atomically: true, encoding: .utf8)
     }
 
+    static func extractChangelogNotes(from text: String, version: String) -> String? {
+        let headingPrefix = "## \(version)"
+        var collecting = false
+        var collected: [String] = []
+        for rawLine in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+            let line = String(rawLine)
+            if line.hasPrefix("## ") {
+                if collecting { break }
+                if line == headingPrefix || line.hasPrefix("\(headingPrefix) ") || line.hasPrefix("\(headingPrefix)(") {
+                    collecting = true
+                }
+                continue
+            }
+            if collecting {
+                collected.append(line)
+            }
+        }
+        guard collecting else { return nil }
+
+        let body = collected.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return body.isEmpty ? nil : body
+    }
+
+    func changelogReleaseNotes() throws -> String? {
+        let path = root.appendingPathComponent("CHANGELOG.md")
+        guard files.fileExists(atPath: path.path) else { return nil }
+
+        let text = try String(contentsOf: path, encoding: .utf8)
+        return Self.extractChangelogNotes(from: text, version: version)
+    }
+
+    func printReleaseNotes() throws {
+        guard let body = try changelogReleaseNotes() else {
+            throw ReleaseError("CHANGELOG.md does not contain a release section for \(version)")
+        }
+        print(body)
+    }
+
     func publish() async throws {
         let source = try required("SOURCE_SHA")
         guard try git(["rev-parse", "HEAD"]) == source else {
@@ -801,15 +839,21 @@ struct ReleaseContext {
 
             release = existing
         } else {
-            struct NotesRequest: Encodable { let tag_name: String; let target_commitish: String }
-            struct Notes: Decodable { let body: String }
-            let notesData = try await github.send("repos/\(github.repository)/releases/generate-notes", method: "POST", value: NotesRequest(tag_name: version, target_commitish: source))
-            let notes = try JSONDecoder().decode(Notes.self, from: notesData)
+            let body: String
+            if let changelogBody = try changelogReleaseNotes() {
+                body = changelogBody
+            } else {
+                struct NotesRequest: Encodable { let tag_name: String; let target_commitish: String }
+                struct Notes: Decodable { let body: String }
+                let notesData = try await github.send("repos/\(github.repository)/releases/generate-notes", method: "POST", value: NotesRequest(tag_name: version, target_commitish: source))
+                let notes = try JSONDecoder().decode(Notes.self, from: notesData)
+                body = notes.body
+            }
             struct Create: Encodable {
                 let tag_name: String; let name: String; let body: String
                 let draft = true
             }
-            let data = try await github.send("repos/\(github.repository)/releases", method: "POST", value: Create(tag_name: version, name: "Periphery \(version)", body: notes.body))
+            let data = try await github.send("repos/\(github.repository)/releases", method: "POST", value: Create(tag_name: version, name: "Periphery \(version)", body: body))
             release = try JSONDecoder().decode(GitHubRelease.self, from: data)
         }
         for name in names {
@@ -1017,6 +1061,7 @@ do {
         case "notarize": try context.notarize()
         case "source-archive": try context.sourceArchive()
         case "checksums": try context.checksums()
+        case "release-notes": try context.printReleaseNotes()
         case "publish": try await context.publish()
         case "download": try await context.download()
         case "homebrew": try context.homebrew()

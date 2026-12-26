@@ -634,6 +634,64 @@ struct HomebrewTap {
     }
 }
 
+func testChangelogReleaseNotes(_ release: URL) throws {
+    let fixture = try Fixture(release: release)
+    let checkout = try fixture.seed()
+    let changelog = """
+    # Changelog
+
+    ## 3.10.0-agoodkind.10 (2026-12-27)
+
+    Later build.
+
+    ## 3.10.0-agoodkind.1 (2026-12-26)
+
+    Summary paragraph.
+
+    ##### Enhancements
+
+    - Added feature.
+
+    ## 3.9.13-agoodkind.1
+
+    Undated entry.
+
+    ## 3.9.12-agoodkind.1 (2026-11-01)
+
+    ## 3.9.11-agoodkind.1 (2026-10-31)
+
+    Earlier entry.
+    """
+    try changelog.write(to: checkout.directory.appendingPathComponent("CHANGELOG.md"), atomically: true, encoding: .utf8)
+
+    let dated = try run(fixture.release.path, ["release-notes"], at: checkout.directory, environment: [
+        "VERSION": "3.10.0-agoodkind.1",
+        "GITHUB_REPOSITORY": publishedRepository,
+    ])
+    try expect(dated == "Summary paragraph.\n\n##### Enhancements\n\n- Added feature.",
+               "Dated changelog section must match exact version without matching 3.10.0-agoodkind.10:\n\(dated)")
+
+    let undated = try run(fixture.release.path, ["release-notes"], at: checkout.directory, environment: [
+        "VERSION": "3.9.13-agoodkind.1",
+        "GITHUB_REPOSITORY": publishedRepository,
+    ])
+    try expect(undated == "Undated entry.", "Undated changelog section must match exact version:\n\(undated)")
+
+    let emptyResult = try execute(fixture.release.path, ["release-notes"], at: checkout.directory, environment: [
+        "VERSION": "3.9.12-agoodkind.1",
+        "GITHUB_REPOSITORY": publishedRepository,
+    ])
+    try expect(emptyResult.status != 0 && emptyResult.output.contains("CHANGELOG.md does not contain a release section for 3.9.12-agoodkind.1"),
+               "Empty changelog section must fail:\n\(emptyResult.output)")
+
+    let missingResult = try execute(fixture.release.path, ["release-notes"], at: checkout.directory, environment: [
+        "VERSION": "3.9.99-agoodkind.1",
+        "GITHUB_REPOSITORY": publishedRepository,
+    ])
+    try expect(missingResult.status != 0 && missingResult.output.contains("CHANGELOG.md does not contain a release section for 3.9.99-agoodkind.1"),
+               "Missing changelog section must fail:\n\(missingResult.output)")
+}
+
 func testHomebrewSigning(_ release: URL, formula: Data) throws {
     let fixture = try Fixture(release: release)
     let checkout = try fixture.seed()
@@ -977,6 +1035,7 @@ do {
         ("marked tagged retry", { try testMarkedTaggedRetry(release) }),
         ("older reservation retry", { try testOlderReservationRetry(release, formula: formula) }),
         ("pull request label check", { try testPullRequestLabelCheck(release) }),
+        ("changelog release notes", { try testChangelogReleaseNotes(release) }),
         ("Homebrew signed publication", { try testHomebrewSigning(release, formula: formula) }),
         ("source archive", { try testSourceArchive(release) }),
         ("registry preflight", { try testRegistryPreflight(registry, at: workspace) }),
