@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/agoodkind/periphery/main/schemas/config-v2.json
+# Self-scan of this package, run in CI with `periphery scan --strict`.
+
+version: 2
+
+exclude:
+  # Fixture projects scanned by the tests: their unused code is what the tests expect periphery to find.
+  report:
+  - Tests/SPMTests/SPMProject*/**
+  - Tests/XcodeTests/*Project/**
+  - Tests/AccessibilityTests/AccessibilityProject/**
+  - Tests/Fixtures/**
+  - Tests/ExecutableFixtures/**
+  # Vendored from swift-index-store: kept as upstream wrote it.
+  - Sources/IndexStore/**
+
+rules:
+  redundant-open: on
+  missing-final: on
+  redundant-access-level: on
+
+retain:
+  properties_of: [Hashable]
+  # Some references are only in platform conditional blocks that a single-platform scan does not compile.
+  platform_conditional: true

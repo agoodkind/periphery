@@ -67,7 +67,7 @@ confirm "\nContinue?"
 rm -rf .release
 mkdir .release
 
-cat .mise/tasks/scripts/Version.swift.template | sed s/__VERSION__/${version}/ > Sources/Frontend/Version.swift
+cat .mise/tasks/scripts/Version.swift.template | sed s/__VERSION__/${version}/ > Sources/Shared/Version.swift
 cat .mise/tasks/scripts/artifactbundle_info.json.template | sed s/__VERSION__/${version}/ > .release/info.json
 ruby -e "file = 'MODULE.bazel'; content = File.read(file); content.sub!(/version = \".+?\"/, 'version = \"${version}\"'); File.write(file, content)"
 

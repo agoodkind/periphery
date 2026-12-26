@@ -1,3 +1,4 @@
+import Extensions
 import Foundation
 import Shared
 import SourceGraph
@@ -28,6 +29,11 @@ public protocol PeripherySyntaxVisitor {
     func visit(_ node: ImportDeclSyntax)
     func visit(_ node: OptionalBindingConditionSyntax)
     func visit(_ node: FunctionCallExprSyntax)
+    func visit(_ node: SubscriptCallExprSyntax)
+    func visit(_ node: AttributeSyntax)
+    func visit(_ node: SequenceExprSyntax)
+    func visit(_ node: StringLiteralExprSyntax)
+    func visit(_ node: DeclModifierSyntax)
 
     func visitPost(_ node: ActorDeclSyntax)
     func visitPost(_ node: ClassDeclSyntax)
@@ -40,6 +46,7 @@ public protocol PeripherySyntaxVisitor {
     func visitPost(_ node: InitializerDeclSyntax)
     func visitPost(_ node: DeinitializerDeclSyntax)
     func visitPost(_ node: SubscriptDeclSyntax)
+    func visitPost(_ node: AccessorDeclSyntax)
     func visitPost(_ node: VariableDeclSyntax)
     func visitPost(_ node: TypeAliasDeclSyntax)
     func visitPost(_ node: AssociatedTypeDeclSyntax)
@@ -72,6 +79,11 @@ public extension PeripherySyntaxVisitor {
     func visit(_: ImportDeclSyntax) {}
     func visit(_: OptionalBindingConditionSyntax) {}
     func visit(_: FunctionCallExprSyntax) {}
+    func visit(_: SubscriptCallExprSyntax) {}
+    func visit(_: AttributeSyntax) {}
+    func visit(_: SequenceExprSyntax) {}
+    func visit(_: StringLiteralExprSyntax) {}
+    func visit(_: DeclModifierSyntax) {}
 
     func visitPost(_: ActorDeclSyntax) {}
     func visitPost(_: ClassDeclSyntax) {}
@@ -84,6 +96,7 @@ public extension PeripherySyntaxVisitor {
     func visitPost(_: InitializerDeclSyntax) {}
     func visitPost(_: DeinitializerDeclSyntax) {}
     func visitPost(_: SubscriptDeclSyntax) {}
+    func visitPost(_: AccessorDeclSyntax) {}
     func visitPost(_: VariableDeclSyntax) {}
     func visitPost(_: TypeAliasDeclSyntax) {}
     func visitPost(_: AssociatedTypeDeclSyntax) {}
@@ -106,7 +119,7 @@ public final class MultiplexingSyntaxVisitor: SyntaxVisitor {
 
     public required init(file: SourceFile, swiftVersion: SwiftVersion) throws {
         sourceFile = file
-        let source = try String(contentsOf: file.path.url, encoding: .utf8)
+        let source = try String(swiftSourceAt: file.path)
         syntax = Parser.parse(source: source)
         locationConverter = SourceLocationConverter(fileName: file.path.string, tree: syntax)
         sourceLocationBuilder = SourceLocationBuilder(file: file, locationConverter: locationConverter)
@@ -228,6 +241,31 @@ public final class MultiplexingSyntaxVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
+    override public func visit(_ node: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
+        visitors.forEach { $0.visit(node) }
+        return .visitChildren
+    }
+
+    override public func visit(_ node: AttributeSyntax) -> SyntaxVisitorContinueKind {
+        visitors.forEach { $0.visit(node) }
+        return .visitChildren
+    }
+
+    override public func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
+        visitors.forEach { $0.visit(node) }
+        return .visitChildren
+    }
+
+    override public func visit(_ node: StringLiteralExprSyntax) -> SyntaxVisitorContinueKind {
+        visitors.forEach { $0.visit(node) }
+        return .visitChildren
+    }
+
+    override public func visit(_ node: DeclModifierSyntax) -> SyntaxVisitorContinueKind {
+        visitors.forEach { $0.visit(node) }
+        return .visitChildren
+    }
+
     override public func visitPost(_ node: ActorDeclSyntax) {
         visitors.forEach { $0.visitPost(node) }
     }
@@ -269,6 +307,10 @@ public final class MultiplexingSyntaxVisitor: SyntaxVisitor {
     }
 
     override public func visitPost(_ node: SubscriptDeclSyntax) {
+        visitors.forEach { $0.visitPost(node) }
+    }
+
+    override public func visitPost(_ node: AccessorDeclSyntax) {
         visitors.forEach { $0.visitPost(node) }
     }
 

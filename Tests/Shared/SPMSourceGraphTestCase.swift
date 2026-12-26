@@ -4,13 +4,7 @@ import ProjectDrivers
 import SystemPackage
 
 class SPMSourceGraphTestCase: SourceGraphTestCase {
-    static func nativeBuildConfiguration() -> Configuration {
-        let configuration = Configuration()
-        configuration.buildArguments = ["--build-system", "native"]
-        return configuration
-    }
-
-    static func build(projectPath: FilePath = ProjectRootPath, configuration: Configuration) {
+    static func build(projectPath: FilePath = ProjectRootPath, configuration: Configuration = .init()) {
         projectPath.chdir {
             let driver = try! SPMProjectDriver(configuration: configuration, shell: shell, logger: logger)
             try! driver.build()

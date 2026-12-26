@@ -35,8 +35,8 @@ public extension FilePath {
     func chdir(closure: () throws -> Void) rethrows {
         let previous = Self.current
         _ = fileManager.changeCurrentDirectoryPath(string)
+        defer { _ = fileManager.changeCurrentDirectoryPath(previous.string) }
         try closure()
-        _ = fileManager.changeCurrentDirectoryPath(previous.string)
     }
 
     @inlinable
@@ -61,6 +61,14 @@ public extension FilePath {
         }
 
         return FilePath(root: nil, newComponents)
+    }
+
+    /// The path with its symbolic links resolved, or `nil` when it does not exist or cannot be read.
+    func resolvingSymlinks() -> FilePath? {
+        guard let resolved = realpath(string, nil) else { return nil }
+
+        defer { free(resolved) }
+        return FilePath(String(cString: resolved))
     }
 
     // MARK: - Private

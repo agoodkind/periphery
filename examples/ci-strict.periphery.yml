@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/agoodkind/periphery/main/periphery.schema.json
+# Scenario: CI gate. The job fails when any unused code is found.
+# Run: periphery scan --config examples/ci-strict.periphery.yml
+# Expected: exit status 1 with `strict`, 0 when nothing is reported. The machine-readable
+# report is written to `write_results`, ready to be archived or parsed; with `quiet` and
+# `write_results`, stdout stays empty and progress messages are dropped. Other formats:
+# xcode, csv, json, checkstyle, codeclimate, github-actions, github-markdown,
+# gitlab-codequality, sarif, agent.
+format: json            # or csv, github-actions...
+strict: true
+quiet: true
+color: never
+disable_update_check: true
+relative_results: true  # paths relative to the project root, stable across runners
+# Write the report to a file, in the format above.
+write_results: periphery-report.json
+# skip_stdout_results: true  # keep stdout empty even without `quiet`

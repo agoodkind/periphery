@@ -1,1 +1,1 @@
-let PeripheryVersion = "__VERSION__"
+public let PeripheryVersion = "__VERSION__"

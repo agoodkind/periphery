@@ -7,9 +7,30 @@ import SystemPackage
 public final class SourceGraph {
     public private(set) var allDeclarations: Set<Declaration> = []
     public private(set) var usedDeclarations: Set<Declaration> = []
+    /// With `report_test_only`, the entries of the test-only chains, the declarations reported as `testOnly`.
+    public internal(set) var testOnlyDeclarations: Set<Declaration> = []
+    /// With `report_test_only`, each declaration outside test files that only code in test files uses, and the entry
+    /// of its chain.
+    public internal(set) var testOnlyEntries: [Declaration: Declaration] = [:]
+    /// With `report_test_only`, the retained declarations that only code in test files keeps, and nothing else.
+    public internal(set) var retainedForTestsOnly: Set<Declaration> = []
+    /// With `report_test_only`, the modules whose consumers are all scanned, such as those of the local Swift packages
+    /// of an Xcode project: `retain_public` keeps their public declarations, but does not make them used by the app.
+    public internal(set) var modulesWithIndexedConsumers: Set<String> = []
+    /// With `report_test_only`, the public declarations of `modulesWithIndexedConsumers` that `retain_public` retains,
+    /// and nothing else.
+    public internal(set) var retainedAsPublicOnly: Set<Declaration> = []
+    /// With `report_test_only`, the modules read only for their uses of the others: nothing located in them is reported.
+    public internal(set) var unreportedModules: Set<String> = []
     public private(set) var redundantProtocols: [Declaration: (references: Set<Reference>, inherited: Set<Reference>)] = [:]
+    /// Protocols that would be redundant were they not retained by an ignore comment.
+    public private(set) var suppressedRedundantProtocols: Set<Declaration> = []
     public private(set) var rootDeclarations: Set<Declaration> = []
     public private(set) var redundantPublicAccessibility: [Declaration: Set<String>] = [:]
+    public private(set) var redundantOpenAccessibility: [Declaration: Set<String>] = [:]
+    public private(set) var missingFinalDeclarations: Set<Declaration> = []
+    public private(set) var redundantAccessLevel: [Declaration: RedundantAccessLevel] = [:]
+    public private(set) var emptyExtensions: Set<Declaration> = []
     public private(set) var rootReferences: Set<Reference> = []
     public private(set) var allReferences: Set<Reference> = []
     public private(set) var retainedDeclarations: Set<Declaration> = []
@@ -21,36 +42,61 @@ public final class SourceGraph {
     public private(set) var unusedModuleImports: Set<Declaration> = []
     public private(set) var assignOnlyProperties: Set<Declaration> = []
     public private(set) var suppressedAssignOnlyProperties: Set<Declaration> = []
+    public private(set) var unassignedOptionalProperties: Set<Declaration> = []
     public private(set) var extensions: [Declaration: Set<Declaration>] = [:]
     public private(set) var commandIgnoredDeclarations: [Declaration: CommandIgnoreKind] = [:]
     public private(set) var functionsWithIgnoredParameters: Set<Declaration> = []
-    public private(set) var platformConditionalNames: [String: PlatformConditionalNameUse] = [:]
-    public private(set) var usedLocalizedStringKeys: Set<String> = []
-    public private(set) var localizedStringKeyFormats: Set<[String]> = []
-    public private(set) var unresolvedLocalizedStringKeyPrefixesByModule: [String: Set<String>] = [:]
-    public private(set) var unresolvedLocalizedStringKeyPrefixes: Set<String> = []
-    public private(set) var mainBundleLocalizedStringKeyPrefixes: Set<String> = []
-    public private(set) var nonMainBundleCatalogs: Set<FilePath> = []
-    public private(set) var hasUnresolvedLocalizedSymbol = false
+    public private(set) var platformConditionalNames: Set<String> = []
+    public private(set) var parameterAttributeNames: Set<String> = []
+    public private(set) var platformConditionalNamesByFile: [SourceFile: Set<String>] = [:]
+    /// With `report_test_only`, the names written in the `#if` clauses of the files outside the test targets that the
+    /// index does not show as compiled.
+    public internal(set) var conditionalCompilationNames: Set<String> = []
+    var localizedStringFacts = LocalizedStringFacts()
+    public private(set) var synthesizedUses: Set<SynthesizedUse> = []
+    /// Locations of the property components of key paths that are not the argument of a `keyPath:` subscript.
+    public private(set) var keyPathComponentLocations: Set<Location> = []
+    var assetCatalogFacts = AssetCatalogFacts()
+    var metalFacts = MetalFacts()
+
+    /// Whether the graph records why declarations are retained or used, and why references are discarded, for
+    /// `--explain`. Nothing is recorded otherwise, so a normal scan pays nothing.
+    public let recordsExplanations: Bool
+    public private(set) var retentionReasons: [Declaration: [RetentionReason]] = [:]
+    public private(set) var discardedReferencesByUsr: [String: [DiscardedReference]] = [:]
+    public private(set) var usePredecessors: [Declaration: UsePredecessor] = [:]
+    /// Source files without index data, by module (target), recorded only for `--explain`.
+    public private(set) var unindexedSourceFilesByModule: [String: [FilePath]] = [:]
 
     private var indexedModules: Set<String> = []
+    private var indexExcludedModules: Set<String> = []
+    private var indexedSystemModules: Set<String> = []
+    private var systemModulesByUsr: [String: Set<String>] = [:]
     private var unindexedExportedModules: Set<String> = []
     private var allDeclarationsByKind: [Declaration.Kind: Set<Declaration>] = [:]
     private var allDeclarationsByUsr: [String: Declaration] = [:]
     private var moduleToExportingModules: [String: Set<String>] = [:]
+    private var syntheticUsrLocations: [String: [Location]] = [:]
+    private(set) var variantTwins = VariantTwins()
 
     private let configuration: Configuration
-    private let logger: Logger
+    /// Whether declarations sharing a USR across build variants are kept as twins, only with `every_variant`.
+    public let keepsVariantTwins: Bool
+    let logger: Logger
 
     public init(configuration: Configuration, logger: Logger) {
         self.configuration = configuration
         self.logger = logger
+        recordsExplanations = !configuration.explain.isEmpty
+        keepsVariantTwins = configuration.everyVariant
     }
 
     public func indexingComplete() {
         rootDeclarations = allDeclarations.filter { $0.parent == nil }
         rootReferences = allReferences.filter { $0.parent == nil }
-        unindexedExportedModules = Set(moduleToExportingModules.keys).subtracting(indexedModules)
+        unindexedExportedModules = Set(moduleToExportingModules.keys)
+            .subtracting(indexedModules.subtracting(indexExcludedModules))
+            .subtracting(indexedSystemModules)
     }
 
     public var unusedDeclarations: Set<Declaration> {
@@ -89,12 +135,28 @@ public final class SourceGraph {
         redundantProtocols[declaration] = (references, inherited)
     }
 
+    func markSuppressedRedundantProtocol(_ declaration: Declaration) {
+        _ = suppressedRedundantProtocols.insert(declaration)
+    }
+
     func markRedundantPublicAccessibility(_ declaration: Declaration, modules: Set<String>) {
         redundantPublicAccessibility[declaration] = modules
     }
 
     func unmarkRedundantPublicAccessibility(_ declaration: Declaration) {
         _ = redundantPublicAccessibility.removeValue(forKey: declaration)
+    }
+
+    func markRedundantOpenAccessibility(_ declaration: Declaration, modules: Set<String>) {
+        redundantOpenAccessibility[declaration] = modules
+    }
+
+    func markMissingFinal(_ declaration: Declaration) {
+        missingFinalDeclarations.insert(declaration)
+    }
+
+    func markRedundantAccessLevel(_ declaration: Declaration, accessibility: Accessibility, context: Accessibility?) {
+        redundantAccessLevel[declaration] = RedundantAccessLevel(accessibility: accessibility, context: context)
     }
 
     func markIgnored(_ declaration: Declaration) {
@@ -110,6 +172,9 @@ public final class SourceGraph {
     }
 
     public func markRetained(_ declaration: Declaration) {
+        retainedForTestsOnly.remove(declaration)
+        retainedAsPublicOnly.remove(declaration)
+
         if let parent = declaration.parent {
             for usr in declaration.usrs {
                 let reference = Reference(
@@ -127,8 +192,34 @@ public final class SourceGraph {
         }
     }
 
+    /// Retains the declaration, and records the reason when explanations are recorded. The reason is only built in
+    /// that case.
+    public func markRetained(_ declaration: Declaration, reason: @autoclosure () -> RetentionReason) {
+        if recordsExplanations {
+            recordRetentionReason(reason(), for: declaration)
+        }
+
+        markRetained(declaration)
+    }
+
+    public func markRetained(_ declarations: Set<Declaration>, reason: @autoclosure () -> RetentionReason) {
+        guard recordsExplanations else {
+            markRetained(declarations)
+            return
+        }
+
+        let reason = reason()
+        declarations.forEach { markRetained($0, reason: reason) }
+    }
+
     func unmarkRetained(_ declaration: Declaration) {
+        if recordsExplanations {
+            retentionReasons.removeValue(forKey: declaration)
+        }
+
         retainedDeclarations.remove(declaration)
+        retainedForTestsOnly.remove(declaration)
+        retainedAsPublicOnly.remove(declaration)
 
         let retainedReferences = declaration.usrs.flatMapSet { usr in
             allReferencesByUsr[usr, default: []]
@@ -153,6 +244,10 @@ public final class SourceGraph {
         _ = suppressedAssignOnlyProperties.insert(declaration)
     }
 
+    func markUnassignedOptionalProperty(_ declaration: Declaration) {
+        _ = unassignedOptionalProperties.insert(declaration)
+    }
+
     func markMainAttributed(_ declaration: Declaration) {
         _ = mainAttributedDeclarations.insert(declaration)
     }
@@ -166,6 +261,11 @@ public final class SourceGraph {
         allDeclarationsByKind[declaration.kind, default: []].insert(declaration)
         for usr in declaration.usrs {
             if let existingDecl = allDeclarationsByUsr[usr] {
+                if keepsVariantTwins, VariantTwins.areTwins(declaration, existingDecl) {
+                    addVariantTwin(declaration, of: existingDecl, usr: usr)
+                    continue
+                }
+
                 logger.warn("""
                 Declaration conflict detected: a declaration with the USR '\(usr)' has already been indexed.
                 This issue can cause inconsistent and incorrect results.
@@ -188,6 +288,22 @@ public final class SourceGraph {
         declarations.forEach { add($0) }
     }
 
+    /// Keeps both twins without a warning. The twin that sorts first is the canonical one, whatever the indexing
+    /// order: `declaration(withUsr:)` returns it, the graph sets hold it and it parents the children of every twin,
+    /// so that it is the one reported, once.
+    private func addVariantTwin(_ declaration: Declaration, of existing: Declaration, usr: String) {
+        guard variantTwins.add(declaration, of: existing, usr: usr), declaration < existing else { return }
+
+        allDeclarationsByUsr[usr] = declaration
+        variantTwins.moveChildren(from: existing, to: declaration)
+        if allDeclarations.remove(existing) != nil {
+            allDeclarations.insert(declaration)
+        }
+        if allDeclarationsByKind[existing.kind]?.remove(existing) != nil {
+            allDeclarationsByKind[declaration.kind, default: []].insert(declaration)
+        }
+    }
+
     public func remove(_ declaration: Declaration) {
         declaration.parent?.declarations.remove(declaration)
         allDeclarations.remove(declaration)
@@ -196,7 +312,9 @@ public final class SourceGraph {
         usedDeclarations.remove(declaration)
         assignOnlyProperties.remove(declaration)
         suppressedAssignOnlyProperties.remove(declaration)
+        unassignedOptionalProperties.remove(declaration)
         declaration.usrs.forEach { allDeclarationsByUsr.removeValue(forKey: $0) }
+        variantTwins.remove(usrs: declaration.usrs)
     }
 
     public func add(_ reference: Reference) {
@@ -224,9 +342,18 @@ public final class SourceGraph {
         add(reference)
     }
 
+    /// Removes the reference, and records why when explanations are recorded.
+    func remove(_ reference: Reference, discardedBy mutator: Any.Type, detail: @autoclosure () -> String) {
+        if recordsExplanations {
+            let discarded = DiscardedReference(reference: reference, mutator: String(describing: mutator), detail: detail())
+            discardedReferencesByUsr[reference.usr, default: []].append(discarded)
+        }
+
+        remove(reference)
+    }
+
     func remove(_ reference: Reference) {
         _ = allReferences.remove(reference)
-        allReferences.subtract(reference.descendentReferences)
         allReferencesByUsr[reference.usr]?.remove(reference)
 
         if let parent = reference.parent {
@@ -239,40 +366,43 @@ public final class SourceGraph {
         _ = assetReferences.insert(assetReference)
     }
 
-    public func addUsedLocalizedStringKeys(_ keys: Set<String>) {
-        usedLocalizedStringKeys.formUnion(keys)
+    /// A literal naming a Metal function that no `.metal` file declares, recorded once per location.
+    func markMissingMetalFunction(named name: String, at location: Location) {
+        let id = SyntheticUsr.missingMetalFunction(name, in: location.file.path, projectRoot: configuration.projectRoot)
+        guard let usr = numberedSyntheticUsr(id, at: location) else { return }
+
+        metalFacts.missingMetalFunctions.insert(Declaration(name: name, kind: .metalFunction, usrs: [usr], location: location))
     }
 
-    public func addLocalizedStringKeyFormats(_ formats: Set<[String]>) {
-        localizedStringKeyFormats.formUnion(formats)
+    public func addSynthesizedUses(_ uses: Set<SynthesizedUse>) {
+        synthesizedUses.formUnion(uses)
     }
 
-    public func addUnresolvedLocalizedStringKeyPrefixes(_ prefixes: Set<String>, modules: Set<String>) {
-        guard !prefixes.isEmpty else { return }
-
-        for module in modules {
-            unresolvedLocalizedStringKeyPrefixesByModule[module, default: []].formUnion(prefixes)
-        }
-    }
-
-    public func markUnresolvedLocalizedSymbol() {
-        hasUnresolvedLocalizedSymbol = true
-    }
-
-    public func addUnresolvedLocalizedStringKeyPrefixes(_ prefixes: Set<String>) {
-        unresolvedLocalizedStringKeyPrefixes.formUnion(prefixes)
-    }
-
-    public func addMainBundleLocalizedStringKeyPrefixes(_ prefixes: Set<String>) {
-        mainBundleLocalizedStringKeyPrefixes.formUnion(prefixes)
-    }
-
-    public func addNonMainBundleCatalogs(_ paths: Set<FilePath>) {
-        nonMainBundleCatalogs.formUnion(paths)
+    public func addKeyPathComponentLocations(_ locations: Set<Location>) {
+        keyPathComponentLocations.formUnion(locations)
     }
 
     func markUsed(_ declaration: Declaration) {
         _ = usedDeclarations.insert(declaration)
+    }
+
+    /// Records how the used-declaration traversal first reached the declaration, keeping the first predecessor.
+    func recordUsePredecessor(_ predecessor: UsePredecessor, for declaration: Declaration) {
+        guard recordsExplanations, usePredecessors[declaration] == nil else { return }
+
+        usePredecessors[declaration] = predecessor
+    }
+
+    public func addUnindexedSourceFiles(_ files: [FilePath], module: String) {
+        guard recordsExplanations else { return }
+
+        unindexedSourceFilesByModule[module, default: []].append(contentsOf: files)
+    }
+
+    func recordRetentionReason(_ reason: RetentionReason, for declaration: Declaration) {
+        if !retentionReasons[declaration, default: []].contains(reason) {
+            retentionReasons[declaration, default: []].append(reason)
+        }
     }
 
     func isUsed(_ declaration: Declaration) -> Bool {
@@ -287,10 +417,13 @@ public final class SourceGraph {
         indexedSourceFiles.append(file)
     }
 
-    public func addPlatformConditionalNames(_ names: [String: PlatformConditionalNameUse]) {
-        for (name, use) in names {
-            platformConditionalNames[name, default: PlatformConditionalNameUse()].merge(use)
-        }
+    public func addPlatformConditionalNames(_ names: Set<String>, in file: SourceFile) {
+        platformConditionalNames.formUnion(names)
+        platformConditionalNamesByFile[file, default: []].formUnion(names)
+    }
+
+    public func addParameterAttributeNames(_ names: Set<String>) {
+        parameterAttributeNames.formUnion(names)
     }
 
     public func addIndexedModules(_ modules: Set<String>) {
@@ -299,6 +432,16 @@ public final class SourceGraph {
 
     public func isModuleIndexed(_ module: String) -> Bool {
         indexedModules.contains(module)
+    }
+
+    public func addIndexExcludedModules(_ modules: Set<String>) {
+        indexExcludedModules.formUnion(modules)
+    }
+
+    /// Whether every declaration of the module is known: it is indexed and `index_exclude` leaves none of its files
+    /// out, so that a reference to it cannot go unseen.
+    public func isModuleFullyIndexed(_ module: String) -> Bool {
+        indexedModules.contains(module) && !indexExcludedModules.contains(module)
     }
 
     public func addExportedModule(_ module: String, exportedBy exportingModules: Set<String>) {
@@ -312,25 +455,88 @@ public final class SourceGraph {
     }
 
     public func isModule(_ module: String, exportedBy exportingModule: String) -> Bool {
-        let exportingModules = moduleToExportingModules[module, default: []]
+        // Walk the modules exporting `module`, directly or transitively. System modules can export each other
+        // (a Swift overlay and its Clang module share a name), so visited modules are tracked.
+        var visited: Set<String> = [module]
+        var pending = [module]
 
-        if exportingModules.contains(exportingModule) {
-            // The module is exported directly.
-            return true
+        while let current = pending.popLast() {
+            for exporter in moduleToExportingModules[current, default: []] {
+                if exporter == exportingModule {
+                    return true
+                }
+
+                if visited.insert(exporter).inserted {
+                    pending.append(exporter)
+                }
+            }
         }
 
-        // Recursively check if the module is exported transitively.
-        return exportingModules.contains { nestedExportingModule in
-            isModule(nestedExportingModule, exportedBy: exportingModule) &&
-                isModule(module, exportedBy: nestedExportingModule)
+        return false
+    }
+
+    /// Records the system modules found in the index store, the modules each of them may export, and the system
+    /// modules declaring the given external USRs. `targets` are the target triples the system units were built for.
+    public func addSystemModules(
+        _ modules: Set<String>,
+        exports: [String: Set<String>],
+        modulesByUsr: [String: Set<String>],
+        targets: Set<String>
+    ) {
+        indexedSystemModules.formUnion(modules)
+
+        let knownExports = SystemModuleExports.known(forTargets: targets)
+        for (module, exportedModules) in exports.merging(knownExports, uniquingKeysWith: { $0.union($1) }) {
+            for exportedModule in exportedModules
+                where exportedModule != module && !SystemModuleExports.implicitlyImported.contains(exportedModule)
+            {
+                moduleToExportingModules[exportedModule, default: []].insert(module)
+            }
+        }
+
+        for (usr, usrModules) in modulesByUsr {
+            systemModulesByUsr[usr, default: []].formUnion(usrModules)
         }
     }
 
+    public func isSystemModuleIndexed(_ module: String) -> Bool {
+        indexedSystemModules.contains(module)
+    }
+
+    /// The system modules that may declare the given USR, or `nil` when none is known.
+    public func systemModules(forUsr usr: String) -> Set<String>? {
+        let modules = systemModulesByUsr[usr, default: []].union(SystemModuleUsr.modules(in: usr))
+        return modules.isEmpty ? nil : modules
+    }
+
     func markUnusedModuleImport(_ statement: ImportStatement) {
-        let location = statement.location.relativeTo(configuration.projectRoot)
-        let usr = "import-\(statement.module)-\(location)"
+        let file = statement.location.file.path
+        let id = SyntheticUsr.moduleImport(statement.module, in: file, projectRoot: configuration.projectRoot)
+        guard let usr = numberedSyntheticUsr(id, at: statement.location) else { return }
+
         let decl = Declaration(name: statement.module, kind: .module, usrs: [usr], location: statement.location)
         unusedModuleImports.insert(decl)
+    }
+
+    /// Empty extensions are absent from the index store, so they are recorded from the syntax tree.
+    public func markEmptyExtension(extendedTypeName: String, location: Location) {
+        let id = SyntheticUsr.emptyExtension(of: extendedTypeName, in: location.file.path, projectRoot: configuration.projectRoot)
+        guard let usr = numberedSyntheticUsr(id, at: location) else { return }
+
+        let decl = Declaration(name: extendedTypeName, kind: .extension, usrs: [usr], location: location)
+        emptyExtensions.insert(decl)
+    }
+
+    /// Results of one kind that share a file, such as two empty extensions of one type, share their base id. They are
+    /// numbered in the order they are marked, which is source order within a file. A location that is already marked,
+    /// as when a file belongs to several targets, yields `nil`.
+    private func numberedSyntheticUsr(_ id: String, at location: Location) -> String? {
+        var locations = syntheticUsrLocations[id, default: []]
+        guard !locations.contains(location) else { return nil }
+
+        locations.append(location)
+        syntheticUsrLocations[id] = locations
+        return SyntheticUsr.numbered(id, occurrence: locations.count)
     }
 
     func markExtension(_ extensionDecl: Declaration, extending extendedDecl: Declaration) {
@@ -387,11 +593,7 @@ public final class SourceGraph {
     func extendedDeclaration(forExtension extensionDeclaration: Declaration) throws -> Declaration? {
         guard let extendedReference = try extendedDeclarationReference(forExtension: extensionDeclaration) else { return nil }
 
-        if let extendedDeclaration = declaration(withUsr: extendedReference.usr) {
-            return extendedDeclaration
-        }
-
-        return nil
+        return declaration(withUsr: extendedReference.usr)
     }
 
     func allSuperDeclarationsInOverrideChain(from decl: Declaration) -> Set<Declaration> {
@@ -409,7 +611,7 @@ public final class SourceGraph {
         return Set([overridenDecl]).union(allSuperDeclarationsInOverrideChain(from: overridenDecl))
     }
 
-    func baseDeclaration(fromOverride decl: Declaration) -> (Declaration, Bool) {
+    func baseDeclaration(fromOverride decl: Declaration) -> (declaration: Declaration, isResolved: Bool) {
         guard decl.isOverride else { return (decl, true) }
 
         let baseDecl = references(to: decl)
@@ -441,32 +643,24 @@ public final class SourceGraph {
     }
 
     func isCodable(_ decl: Declaration) -> Bool {
-        let codableTypes = ["Codable", "Decodable", "Encodable"] + configuration.externalEncodableProtocols + configuration.externalCodableProtocols
-
-        return inheritedTypeReferences(of: decl).contains {
-            [.protocol, .typealias].contains($0.declarationKind) && codableTypes.contains($0.name)
-        }
+        conforms(decl, to: ["Codable", "Decodable", "Encodable"] + configuration.externalEncodableProtocols + configuration.externalCodableProtocols)
     }
 
     func isEncodable(_ decl: Declaration) -> Bool {
-        let encodableTypes = ["Encodable"] + configuration.externalEncodableProtocols + configuration.externalCodableProtocols
-
-        return inheritedTypeReferences(of: decl).contains {
-            [.protocol, .typealias].contains($0.declarationKind) && encodableTypes.contains($0.name)
-        }
+        conforms(decl, to: ["Encodable"] + configuration.externalEncodableProtocols + configuration.externalCodableProtocols)
     }
 
     func isEquatable(_ decl: Declaration) -> Bool {
-        let equatableTypes = ["Equatable", "Hashable"]
-
-        return inheritedTypeReferences(of: decl).contains {
-            [.protocol, .typealias].contains($0.declarationKind) && equatableTypes.contains($0.name)
-        }
+        conforms(decl, to: ["Equatable", "Hashable", "Comparable"])
     }
 
     func isHashable(_ decl: Declaration) -> Bool {
+        conforms(decl, to: ["Hashable"])
+    }
+
+    private func conforms(_ decl: Declaration, to typeNames: [String]) -> Bool {
         inheritedTypeReferences(of: decl).contains {
-            [.protocol, .typealias].contains($0.declarationKind) && $0.name == "Hashable"
+            [.protocol, .typealias].contains($0.declarationKind) && typeNames.contains($0.name)
         }
     }
 }

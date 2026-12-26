@@ -6,7 +6,7 @@ final class SPMProjectLocalizedStringOptOutTest: SPMSourceGraphTestCase {
     override static func setUp() {
         super.setUp()
 
-        let configuration = nativeBuildConfiguration()
+        let configuration = Configuration()
         configuration.disableUnusedLocalizedStringAnalysis = true
         build(projectPath: SPMProjectPath, configuration: configuration)
         index(configuration: configuration)

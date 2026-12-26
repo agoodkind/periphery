@@ -27,6 +27,12 @@ final class SwiftUIProjectTest: XcodeSourceGraphTestCase {
         }
     }
 
+    func testRetainsTypeUsedByLocalInsideLivePreview() {
+        assertReferenced(.struct("LivePreviewLocalModel")) {
+            self.assertReferenced(.varInstance("title"))
+        }
+    }
+
     func testDoesNotRetainCodeReferencedOnlyFromDeadPreview() {
         assertNotReferenced(.struct("DeadPreviewedView"))
         assertNotReferenced(.enum("DeadPreviewSampleData"))
@@ -51,5 +57,19 @@ final class SwiftUIProjectTest: XcodeSourceGraphTestCase {
         assertReferenced(.localizedString("swiftui_used_key"))
         assertReferenced(.localizedString("swiftui_text_key"))
         assertNotReferenced(.localizedString("swiftui_unused_key"))
+    }
+
+    func testRetainsKeysReferencedThroughGeneratedStringSymbols() {
+        assertReferenced(.localizedString("generated.used"))
+        assertReferenced(.localizedString("generated.count %lld"))
+        assertNotReferenced(.localizedString("generated.unused"))
+    }
+
+    func testRuntimeKeyWithoutLiteralPrefix_doesNotRetainEveryKey() {
+        // `runtimeString(_:)` looks up `String.LocalizationValue(key)`: the unreferenced keys stay reported.
+        assertNotReferenced(.localizedString("swiftui_unused_key"))
+        assertNotReferenced(.localizedString("generated.unused"))
+        assertReferenced(.localizedString("generated.used"))
+        assertReferenced(.localizedString("swiftui_used_key"))
     }
 }

@@ -3,6 +3,8 @@ import Foundation
 import Shared
 
 final class UnusedParameterRetainer: SourceGraphMutator {
+    private static let retentionDetail = "parameter that must be kept for the function signature"
+
     private let graph: SourceGraph
     private let configuration: Configuration
 
@@ -17,6 +19,10 @@ final class UnusedParameterRetainer: SourceGraphMutator {
             .compactMapSet { $0.parent }
 
         retainParams(inFunctions: functionDecls)
+
+        if graph.keepsVariantTwins {
+            retainParamsUsedInVariantTwins(of: functionDecls)
+        }
 
         for protoDecl in graph.declarations(ofKind: .protocol) {
             let protoFuncDecls = protoDecl.declarations.filter { functionDecls.contains($0) }
@@ -33,7 +39,7 @@ final class UnusedParameterRetainer: SourceGraphMutator {
                     // existential type. Leaving the function parameters as unused would put produce awkward results.
                     let allFunctionDecls = extFuncDecls + [protoFuncDecl]
                     for functionDecl in allFunctionDecls {
-                        functionDecl.unusedParameters.forEach { graph.markRetained($0) }
+                        graph.markRetained(functionDecl.unusedParameters, reason: RetentionReason(Self.self, Self.retentionDetail))
                     }
                 } else {
                     let overrideDecls = conformingDecls.flatMap { graph.allOverrideDeclarations(fromBase: $0) }
@@ -41,12 +47,19 @@ final class UnusedParameterRetainer: SourceGraphMutator {
 
                     for functionDecl in allFunctionDecls {
                         if configuration.retainUnusedProtocolFuncParams {
-                            functionDecl.unusedParameters.forEach { graph.markRetained($0) }
+                            graph.markRetained(functionDecl.unusedParameters, reason: RetentionReason(Self.self, Self.retentionDetail))
                         } else {
                             retain(params: Array(functionDecl.unusedParameters), usedIn: allFunctionDecls)
                         }
                     }
                 }
+            }
+        }
+
+        if configuration.retainUnusedParametersWithoutDefault {
+            // Applied last so that it only adds to what the other rules retain.
+            for param in graph.declarations(ofKind: .varParameter) where !param.hasDefaultValue {
+                graph.markRetained(param, reason: RetentionReason(Self.self, Self.retentionDetail))
             }
         }
     }
@@ -64,8 +77,12 @@ final class UnusedParameterRetainer: SourceGraphMutator {
             let allFunctionDecls = overrideFunctionDecls + [baseFunctionDecl]
             visitedDecls.formUnion(allFunctionDecls)
 
-            if didResolveBase {
-                if baseFunctionDecl.accessibility.value == .open, configuration.retainPublic {
+            if allFunctionDecls.contains(where: hasImposedSignature) {
+                retainAllUnusedParams(inMethods: allFunctionDecls)
+            } else if didResolveBase {
+                if baseFunctionDecl.accessibility.value == .open,
+                   configuration.retainsPublicDeclarations(inModules: baseFunctionDecl.location.file.modules)
+                {
                     retainAllUnusedParams(inMethods: allFunctionDecls)
                 } else if hasExternalRelatedReferences(from: baseFunctionDecl) {
                     retainAllUnusedParams(inMethods: allFunctionDecls)
@@ -79,6 +96,36 @@ final class UnusedParameterRetainer: SourceGraphMutator {
         }
     }
 
+    /// With `every_variant`, the variant twins of a function share its signature: a parameter is only unused when it
+    /// is unused in every twin.
+    private func retainParamsUsedInVariantTwins(of functionDecls: Set<Declaration>) {
+        for functionDecl in functionDecls {
+            let twins = graph.withVariantTwins(functionDecl)
+            guard twins.count > 1 else { continue }
+
+            retain(params: twins.flatMap(\.unusedParameters), usedIn: twins)
+        }
+    }
+
+    /// Whether the parameter list is fixed by a use that the syntax of the function body does not show: the function
+    /// is used as a value (passed as an argument, assigned, or the target of a `#selector`), receives the arguments
+    /// of a parameterized Swift Testing test, or is a result builder method called by the compiler.
+    private func hasImposedSignature(_ decl: Declaration) -> Bool {
+        if graph.references(to: decl).contains(where: \.isFunctionValue) {
+            return true
+        }
+
+        if decl.location.file.importsSwiftTesting, decl.attributes.contains(where: { $0.name == "Test" }) {
+            return true
+        }
+
+        if let parent = decl.parent, parent.attributes.contains(where: { $0.name == "resultBuilder" }) {
+            return ResultBuilderRetainer.isResultBuilderMethod(decl.name)
+        }
+
+        return false
+    }
+
     private func hasExternalRelatedReferences(from decl: Declaration) -> Bool {
         decl.relatedEquivalentReferences.contains { graph.isExternal($0) }
     }
@@ -87,12 +134,12 @@ final class UnusedParameterRetainer: SourceGraphMutator {
         methodDeclarations
             .lazy
             .flatMap(\.unusedParameters)
-            .forEach { graph.markRetained($0) }
+            .forEach { graph.markRetained($0, reason: RetentionReason(Self.self, Self.retentionDetail)) }
     }
 
     private func retain(params: [Declaration], usedIn functionDecls: [Declaration]) {
         for param in params where isParam(param, usedInAnyOf: functionDecls) {
-            graph.markRetained(param)
+            graph.markRetained(param, reason: RetentionReason(Self.self, Self.retentionDetail))
         }
     }
 

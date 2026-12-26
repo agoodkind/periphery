@@ -35,10 +35,11 @@ public final class Reference {
     public let declarationKind: Declaration.Kind
     public let name: String
     public var parent: Declaration?
-    public var references: Set<Reference> = []
     public let usr: String
     public var role: Role = .unknown
-    public var isExplicitRead: Bool = false
+    /// Whether the referenced function is used as a value, e.g. passed as an argument or the target of a
+    /// `#selector`, rather than called. Its signature is then imposed by that use.
+    public var isFunctionValue = false
 
     private let hashValueCache: Int
 
@@ -55,10 +56,6 @@ public final class Reference {
         self.usr = usr
         self.location = location
         hashValueCache = [usr.hashValue, location.hashValue, kind.hashValue].hashValue
-    }
-
-    var descendentReferences: Set<Reference> {
-        references.flatMapSet { $0.descendentReferences }.union(references)
     }
 }
 

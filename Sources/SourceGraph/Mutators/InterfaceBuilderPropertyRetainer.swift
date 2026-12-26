@@ -1,6 +1,8 @@
 import Foundation
 
 final class InterfaceBuilderPropertyRetainer {
+    private static let retentionDetail = "referenced by an Interface Builder file"
+
     private let graph: SourceGraph
     private let ibOutletAttributes: Set<String> = ["IBOutlet"]
     private let ibActionAttributes: Set<String> = ["IBAction", "IBSegueAction"]
@@ -21,10 +23,23 @@ final class InterfaceBuilderPropertyRetainer {
                 // IBInspectable properties in extensions: check if referenced
                 if decl.attributes.contains(where: { ibInspectableAttributes.contains($0.name) }) {
                     if referencedAttributes.contains(decl.name) {
-                        graph.markRetained(decl)
+                        graph.markRetained(decl, reason: RetentionReason(Self.self, Self.retentionDetail))
                     }
                 }
             }
+        }
+    }
+
+    /// Retains the actions of any class of the project whose selector an Interface Builder file sends to the First
+    /// Responder: the responder chain decides at runtime which object receives them.
+    func retainActionsSentToFirstResponder(_ selectors: Set<String>) {
+        guard !selectors.isEmpty else { return }
+
+        for decl in graph.declarations(ofKind: .functionMethodInstance)
+            where decl.attributes.contains(where: { ibActionAttributes.contains($0.name) }) &&
+            selectors.contains(Self.selector(of: decl))
+        {
+            graph.markRetained(decl, reason: RetentionReason(Self.self, Self.retentionDetail))
         }
     }
 
@@ -44,16 +59,15 @@ final class InterfaceBuilderPropertyRetainer {
             // Check IBOutlet properties
             if decl.attributes.contains(where: { ibOutletAttributes.contains($0.name) }) {
                 if referencedOutlets.contains(decl.name) {
-                    graph.markRetained(decl)
+                    graph.markRetained(decl, reason: RetentionReason(Self.self, Self.retentionDetail))
                 }
                 continue
             }
 
             // Check IBAction/IBSegueAction methods
             if decl.attributes.contains(where: { ibActionAttributes.contains($0.name) }) {
-                let selectorName = Self.swiftNameToSelector(decl.name)
-                if referencedActions.contains(selectorName) {
-                    graph.markRetained(decl)
+                if referencedActions.contains(Self.selector(of: decl)) {
+                    graph.markRetained(decl, reason: RetentionReason(Self.self, Self.retentionDetail))
                 }
                 continue
             }
@@ -61,7 +75,7 @@ final class InterfaceBuilderPropertyRetainer {
             // Check IBInspectable properties
             if decl.attributes.contains(where: { ibInspectableAttributes.contains($0.name) }) {
                 if referencedAttributes.contains(decl.name) {
-                    graph.markRetained(decl)
+                    graph.markRetained(decl, reason: RetentionReason(Self.self, Self.retentionDetail))
                 }
                 continue
             }
@@ -72,7 +86,7 @@ final class InterfaceBuilderPropertyRetainer {
 
     /// Prepositions that Swift recognizes for Objective-C selector conversion.
     /// When a first parameter label is one of these, it's just capitalized without adding "With".
-    /// Source: https://github.com/apple/swift/blob/main/lib/Basic/PartsOfSpeech.def
+    /// Source: https://github.com/swiftlang/swift/blob/main/lib/Basic/PartsOfSpeech.def
     private static let knownPrepositions: Set<String> = [
         "above", "after", "along", "alongside", "as", "at",
         "before", "below", "by",
@@ -88,6 +102,17 @@ final class InterfaceBuilderPropertyRetainer {
         "via",
         "when", "with", "within",
     ]
+
+    /// The Objective-C selector of a method: the explicit name of `@objc(name:)` when present, otherwise the name
+    /// derived from its Swift name.
+    static func selector(of decl: Declaration) -> String {
+        if let explicitName = decl.attributes.first(where: { $0.name == "objc" })?.arguments?
+            .trimmingCharacters(in: .whitespaces), !explicitName.isEmpty
+        {
+            return explicitName
+        }
+        return swiftNameToSelector(decl.name)
+    }
 
     /// Converts a Swift function name like `click(_:)` or `doSomething(_:withValue:)`
     /// to an Objective-C selector like `click:` or `doSomething:withValue:`.
@@ -140,9 +165,9 @@ final class InterfaceBuilderPropertyRetainer {
                         selector += "With" + label.prefix(1).uppercased() + label.dropFirst() + ":"
                     }
                 }
-            } else if !param.isEmpty {
-                // Subsequent parameters: add label + ":"
-                selector += String(param) + ":"
+            } else if index < params.count - 1 {
+                // Subsequent parameters: add label + ":", an unnamed one (`_`) gives a bare ":"
+                selector += (param == "_" ? "" : String(param)) + ":"
             }
         }
 

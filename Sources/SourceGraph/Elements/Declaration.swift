@@ -1,7 +1,7 @@
 import Foundation
 
 public final class Declaration {
-    public enum Kind: String, RawRepresentable, CaseIterable {
+    public enum Kind: String, RawRepresentable, CaseIterable, Sendable {
         case `associatedtype`
         case `class`
         case `enum`
@@ -45,6 +45,7 @@ public final class Declaration {
         case varStatic = "var.static"
         case macro
         case localizedString = "localized_string"
+        case metalFunction = "metal_function"
 
         static var functionKinds: Set<Kind> {
             Set(Kind.allCases.filter(\.isFunctionKind))
@@ -82,7 +83,7 @@ public final class Declaration {
             rawValue.hasPrefix("var")
         }
 
-        static var globalKinds: Set<Kind> = [
+        static let globalKinds: Set<Kind> = [
             .class,
             .protocol,
             .enum,
@@ -213,6 +214,8 @@ public final class Declaration {
                 "macro"
             case .localizedString:
                 "localized string"
+            case .metalFunction:
+                "Metal function"
             }
         }
     }
@@ -225,11 +228,28 @@ public final class Declaration {
     public let name: String
     public let usrs: Set<String>
     public var unusedParameters: Set<Declaration> = []
+    public var hasDefaultValue: Bool = false // Only meaningful for `varParameter` declarations.
     public var declarations: Set<Declaration> = []
     public var commentCommands: Set<CommentCommand> = []
     public var references: Set<Reference> = []
     public var declaredType: String?
+    /// The variable type recovered from the index (demangled USR) when there is no type annotation.
+    public var inferredType: String?
+    /// Whether the declared type annotation is optional (`T?`, `T!`, `Optional<T>`). Only meaningful for variables.
+    public var isOptionalType: Bool = false
+    /// Whether the variable is declared with an initial value other than `nil`. Only meaningful for variables.
+    public var hasNonNilInitialValue: Bool = false
+    /// Whether the variable is initialized by a call, such as `f()`, `Type()` or `{ ... }()`. Only meaningful for variables.
+    public var isInitializedByCall: Bool = false
+    /// Whether the variable is initialized by a reference to a declaration, such as `value` or `Type.value`. Only meaningful for variables.
+    public var isInitializedByReference: Bool = false
     public var hasGenericFunctionReturnedMetatypeParameters: Bool = false
+    /// The index reports actors as classes; actors cannot be subclassed.
+    public var isActor: Bool = false
+    /// Whether the variable is declared with `let`; constants cannot be overridden.
+    public var isConstant: Bool = false
+    /// `false` for a function declared without a body: a protocol requirement or an imported symbol.
+    public var hasBody: Bool = true
     public var parent: Declaration?
     public var related: Set<Reference> = []
     public var isImplicit: Bool = false
@@ -259,8 +279,13 @@ public final class Declaration {
     public var immediateInheritedTypeReferences: Set<Reference> {
         let superclassReferences = related.filter { [.class, .struct, .protocol].contains($0.declarationKind) }
 
-        // Inherited typealiases are References instead of a Related.
-        let typealiasReferences = references.filter { $0.declarationKind == .typealias }
+        // Inherited typealiases are References instead of a Related. A type also holds references to typealiases it
+        // does not inherit, e.g. in a generic constraint or in code expanded from one of its macros, so only those
+        // written in its inheritance clause count, besides the aliased type of a typealias.
+        let typealiasReferences = references.filter {
+            $0.declarationKind == .typealias &&
+                (kind == .typealias || [.conformedType, .inheritedType, .refinedProtocolType].contains($0.role))
+        }
         return superclassReferences.union(typealiasReferences)
     }
 

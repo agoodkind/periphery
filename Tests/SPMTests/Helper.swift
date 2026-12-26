@@ -15,3 +15,7 @@ var SPMProjectPath: FilePath {
         ProjectRootPath.appending("Tests/SPMTests/SPMLocalizedStringProject")
     }
 #endif
+
+var SPMHyphenatedProjectPath: FilePath {
+    ProjectRootPath.appending("Tests/SPMTests/SPMHyphenatedProject")
+}

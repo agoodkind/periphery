@@ -1,20 +1,20 @@
 import Extensions
 import FilenameMatcher
 import Foundation
-import Logger
 import Shared
 import SystemPackage
-import Yams
 
 public final class Configuration {
-    public static var defaultConfigurationFile = FilePath(".periphery.yml")
+    public static let defaultConfigurationFile = FilePath(".periphery.yml")
+    /// Looked up in this order, the first existing file wins; `.outskirts.*` is accepted for projects that used Outskirts.
+    public static let configurationFileNames = [".periphery.yml", ".periphery.yaml", ".outskirts.yml", ".outskirts.yaml"]
 
     public init() {}
 
-    @Setting(key: "project", defaultValue: nil, setter: filePathSetter)
+    @Setting(key: "project", defaultValue: nil, convert: SettingConverter.filePath)
     public var project: FilePath?
 
-    @Setting(key: "format", defaultValue: .default, setter: { OutputFormat(anyValue: $0) })
+    @Setting(key: "format", defaultValue: .default)
     public var outputFormat: OutputFormat
 
     @Setting(key: "schemes", defaultValue: [])
@@ -29,8 +29,8 @@ public final class Configuration {
     @Setting(key: "index_exclude", defaultValue: ["**/*?.build/**/*", "**/SourcePackages/checkouts/**"], requireDefaultValues: true)
     public var indexExclude: [String]
 
-    @Setting(key: "report_exclude", defaultValue: [])
-    public var reportExclude: [String]
+    @Setting(key: "report_exclude", defaultValue: [], convert: SettingConverter.reportExclude)
+    public var reportExclude: [ReportExcludeEntry]
 
     @Setting(key: "report_include", defaultValue: [])
     public var reportInclude: [String]
@@ -44,6 +44,9 @@ public final class Configuration {
     @Setting(key: "retain_assign_only_property_types", defaultValue: [])
     public var retainAssignOnlyPropertyTypes: [String]
 
+    @Setting(key: "enable_unassigned_optional_analysis", defaultValue: false)
+    public var enableUnassignedOptionalAnalysis: Bool
+
     @Setting(key: "external_encodable_protocols", defaultValue: [])
     public var externalEncodableProtocols: [String]
 
@@ -56,14 +59,21 @@ public final class Configuration {
     @Setting(key: "retain_objc_accessible", defaultValue: false)
     public var retainObjcAccessible: Bool
 
+    @Setting(key: "retain_js_accessible", defaultValue: false)
+    public var retainJsAccessible: Bool
+
     @Setting(key: "retain_objc_annotated", defaultValue: false)
     public var retainObjcAnnotated: Bool
 
     @Setting(key: "retain_files", defaultValue: [])
     public var retainFiles: [String]
 
-    @Setting(key: "retain_public", defaultValue: false)
+    /// Also takes a list of modules in the configuration file, read as `retain_public_modules`.
+    @Setting(key: "retain_public", defaultValue: false, kind: .boolOrStringList, convert: SettingConverter.bool)
     public var retainPublic: Bool
+
+    @Setting(key: "retain_public_modules", defaultValue: [])
+    public var retainPublicModules: [String]
 
     @Setting(key: "no_retain_spi", defaultValue: [])
     public var noRetainSPI: [String]
@@ -74,23 +84,56 @@ public final class Configuration {
     @Setting(key: "retain_unused_protocol_func_params", defaultValue: false)
     public var retainUnusedProtocolFuncParams: Bool
 
+    @Setting(key: "retain_unused_parameters_without_default", defaultValue: false)
+    public var retainUnusedParametersWithoutDefault: Bool
+
     @Setting(key: "retain_swift_ui_previews", defaultValue: false)
     public var retainSwiftUIPreviews: Bool
 
     @Setting(key: "disable_redundant_public_analysis", defaultValue: false)
     public var disableRedundantPublicAnalysis: Bool
 
-    @Setting(key: "disable_platform_conditional_retention", defaultValue: false)
+    @Setting(key: "enable_redundant_public_members", defaultValue: false)
+    public var enableRedundantPublicMembers: Bool
+
+    @Setting(key: "enable_open_final_analysis", defaultValue: false)
+    public var enableOpenFinalAnalysis: Bool
+
+    @Setting(key: "enable_empty_extension_analysis", defaultValue: false)
+    public var enableEmptyExtensionAnalysis: Bool
+
+    @Setting(key: "enable_redundant_access_level_analysis", defaultValue: false)
+    public var enableRedundantAccessLevelAnalysis: Bool
+
+    @Setting(key: "report_unused_type_parameters", defaultValue: false)
+    public var reportUnusedTypeParameters: Bool
+
+    @Setting(key: "report_test_only", defaultValue: false)
+    public var reportTestOnly: Bool
+
+    @Setting(key: "disable_platform_conditional_retention", defaultValue: true)
     public var disablePlatformConditionalRetention: Bool
 
     @Setting(key: "disable_unused_import_analysis", defaultValue: false)
     public var disableUnusedImportAnalysis: Bool
+
+    @Setting(key: "enable_unused_system_imports", defaultValue: false)
+    public var enableUnusedSystemImports: Bool
 
     @Setting(key: "disable_unused_localized_string_analysis", defaultValue: false)
     public var disableUnusedLocalizedStringAnalysis: Bool
 
     @Setting(key: "localized_string_catalog_exclude", defaultValue: ["**/InfoPlist.xcstrings", "**/AppShortcuts.xcstrings"])
     public var localizedStringCatalogExclude: [String]
+
+    @Setting(key: "localized_string_key_patterns", defaultValue: [])
+    public var localizedStringKeyPatterns: [String]
+
+    @Setting(key: "localized_string_key_literal_match", defaultValue: false)
+    public var localizedStringKeyLiteralMatch: Bool
+
+    @Setting(key: "retain_runtime_localized_keys", defaultValue: false)
+    public var retainRuntimeLocalizedKeys: Bool
 
     @Setting(key: "superfluous_ignore_comments", defaultValue: true)
     public var superfluousIgnoreComments: Bool
@@ -116,7 +159,7 @@ public final class Configuration {
     @Setting(key: "quiet", defaultValue: false)
     public var quiet: Bool
 
-    @Setting(key: "color", defaultValue: .default, setter: { ColorOption(anyValue: $0) })
+    @Setting(key: "color", defaultValue: .default)
     public var color: ColorOption
 
     @Setting(key: "disable_update_check", defaultValue: false)
@@ -125,8 +168,14 @@ public final class Configuration {
     @Setting(key: "strict", defaultValue: false)
     public var strict: Bool
 
-    @Setting(key: "index_store_path", defaultValue: [], setter: filePathArraySetter)
+    @Setting(key: "exit_codes", defaultValue: .default)
+    public var exitCodes: ExitCodes
+
+    @Setting(key: "index_store_path", defaultValue: [], convert: SettingConverter.filePathList)
     public var indexStorePath: [FilePath]
+
+    @Setting(key: "derived_data_path", defaultValue: [], convert: SettingConverter.filePathList)
+    public var derivedDataPath: [FilePath]
 
     @Setting(key: "skip_build", defaultValue: false)
     public var skipBuild: Bool
@@ -137,240 +186,200 @@ public final class Configuration {
     @Setting(key: "clean_build", defaultValue: false)
     public var cleanBuild: Bool
 
+    @Setting(key: "strict_index", defaultValue: false)
+    public var strictIndex: Bool
+
+    @Setting(key: "strict_index_coverage", defaultValue: false)
+    public var strictIndexCoverage: Bool
+
+    @Setting(key: "every_variant", defaultValue: false)
+    public var everyVariant: Bool
+
+    @Setting(key: "variant_platforms", defaultValue: [])
+    public var variantPlatforms: [String]
+
+    @Setting(key: "variant_configurations", defaultValue: [])
+    public var variantConfigurations: [String]
+
+    @Setting(key: "variant_conditions", defaultValue: [])
+    public var variantConditions: [String]
+
+    @Setting(key: "variant_triples", defaultValue: [])
+    public var variantTriples: [String]
+    @Setting(key: "index_built_from", defaultValue: nil, convert: SettingConverter.optionalString)
+    public var indexBuiltFrom: String?
+
     @Setting(key: "relative_results", defaultValue: false)
     public var relativeResults: Bool
 
-    @Setting(key: "json_package_manifest_path", defaultValue: nil, setter: filePathSetter)
+    @Setting(key: "relative_results_base", defaultValue: nil, convert: SettingConverter.filePath)
+    public var relativeResultsBase: FilePath?
+
+    @Setting(key: "changed_since", defaultValue: nil, convert: SettingConverter.optionalString)
+    public var changedSince: String?
+
+    @Setting(key: "changed_lines", defaultValue: false)
+    public var changedLines: Bool
+
+    @Setting(key: "json_package_manifest_path", defaultValue: nil, convert: SettingConverter.filePath)
     public var jsonPackageManifestPath: FilePath?
 
-    @Setting(key: "baseline", defaultValue: nil, setter: filePathSetter)
+    @Setting(key: "include_local_packages", defaultValue: [], convert: SettingConverter.filePathList)
+    public var includeLocalPackages: [FilePath]
+
+    @Setting(key: "cache_max_age_days", defaultValue: 14)
+    public var cacheMaxAgeDays: Int
+
+    @Setting(key: "cache_max_size_gb", defaultValue: 20)
+    public var cacheMaxSizeGB: Int
+
+    @Setting(key: "baseline", defaultValue: nil, convert: SettingConverter.filePath)
     public var baseline: FilePath?
 
-    @Setting(key: "write_baseline", defaultValue: nil, setter: filePathSetter)
+    @Setting(key: "write_baseline", defaultValue: nil, convert: SettingConverter.filePath)
     public var writeBaseline: FilePath?
 
-    @Setting(key: "write_results", defaultValue: nil, setter: filePathSetter)
+    @Setting(key: "prune_baseline", defaultValue: false)
+    public var pruneBaseline: Bool
+
+    @Setting(key: "strict_baseline", defaultValue: false)
+    public var strictBaseline: Bool
+
+    @Setting(key: "baseline_format", defaultValue: .default)
+    public var baselineFormat: BaselineFormat
+
+    @Setting(key: "write_results", defaultValue: nil, convert: SettingConverter.filePath)
     public var writeResults: FilePath?
 
-    @Setting(key: "generic_project_config", defaultValue: nil, setter: filePathSetter)
+    @Setting(key: "skip_stdout_results", defaultValue: false)
+    public var skipStdoutResults: Bool
+
+    @Setting(key: "generic_project_config", defaultValue: nil, convert: SettingConverter.filePath)
     public var genericProjectConfig: FilePath?
 
     @Setting(key: "bazel", defaultValue: false)
     public var bazel: Bool
 
-    @Setting(key: "bazel_filter", defaultValue: nil)
+    @Setting(key: "bazel_filter", defaultValue: nil, convert: SettingConverter.optionalString)
     public var bazelFilter: String?
 
-    @Setting(key: "bazel_query", defaultValue: nil)
+    @Setting(key: "bazel_query", defaultValue: nil, convert: SettingConverter.optionalString)
     public var bazelQuery: String?
 
-    @Setting(key: "bazel_index_store", defaultValue: nil)
+    @Setting(key: "bazel_index_store", defaultValue: nil, convert: SettingConverter.filePath)
     public var bazelIndexStore: FilePath?
 
     @Setting(key: "bazel_check_visibility", defaultValue: false)
     public var bazelCheckVisibility: Bool
 
+    @Setting(key: "retain_synthesized_uses", defaultValue: false)
+    public var retainSynthesizedUses: Bool
+
+    @Setting(key: "retain_attributes", defaultValue: [])
+    public var retainAttributes: [String]
+
+    @Setting(key: "detect_unused_asset_catalog_colors", defaultValue: false)
+    public var detectUnusedAssetCatalogColors: Bool
+
+    @Setting(key: "detect_unused_asset_catalog_images", defaultValue: false)
+    public var detectUnusedAssetCatalogImages: Bool
+
+    @Setting(key: "detect_unused_metal_functions", defaultValue: false)
+    public var detectUnusedMetalFunctions: Bool
+
+    /// The preview turned on (`--preview 4.0`), nil without one; see `PreviewDefaults`.
+    @Setting(key: "preview", defaultValue: nil, kind: .enumeration(PreviewVersion.allCases.map(\.rawValue)), convert: SettingConverter.previewVersion)
+    public var preview: PreviewVersion?
+
     // Non user facing.
     public var guidedSetup: Bool = false
     public var projectRoot: FilePath = .init()
+
+    /// The declarations to explain (`--explain`, command line only): names, USRs, result ids (`p2_…`) or `file:line` locations.
+    public var explain: [String] = []
+    /// Prints the build commands instead of scanning (`--print-commands`, command line only).
+    public var printCommands = false
+    /// The configuration file the last load read when it is of the format 1 (no `version`, an empty file included),
+    /// nil when it read none or a file of the format 2.
+    public internal(set) var loadedFormat1File: FilePath?
 
     public var hasNonDefaultValues: Bool {
         settings.contains(where: \.hasNonDefaultValue)
     }
 
-    public func asYaml() throws -> String {
-        var config: [String: Any?] = [:]
-
-        for setting in settings where setting.hasNonDefaultValue {
-            config[setting.key] = setting.wrappedValue
-        }
-
-        return try Yams.dump(object: config)
-    }
-
-    public func save(to path: FilePath = defaultConfigurationFile) throws {
-        let data = try asYaml().data(using: .utf8)
-        FileManager.default.createFile(atPath: path.string, contents: data)
-    }
-
-    public func load(from path: FilePath?) throws {
-        guard let path = try configurationPath(withUserProvided: path) else { return }
-
-        let encodedYAML = try String(contentsOf: path.url, encoding: .utf8)
-        let yaml = try Yams.load(yaml: encodedYAML) as? [String: Any] ?? [:]
-        let logger = Logger(quiet: false, verbose: false, colorMode: .never)
-
-        for (key, value) in yaml {
-            if let setting = settings.first(where: { key == $0.key }) {
-                setting.assign(value)
-            } else {
-                logger.warn("\(path.string): invalid key '\(key)'")
-            }
-        }
-    }
-
     // MARK: - Helpers
 
-    public func apply<T: Equatable>(_ path: KeyPath<Configuration, Setting<T>>, _ value: T) {
-        let setting = self[keyPath: path]
+    /// Applies a value given on the command line, which takes precedence over the configuration file whatever it is,
+    /// the default included. A nil value was not given and leaves the setting untouched.
+    public func apply<T: Equatable>(_ path: KeyPath<Configuration, Setting<T>>, _ value: T?) {
+        guard let value else { return }
 
-        if setting.defaultValue != value {
-            setting.wrappedValue = value
-        }
+        self[keyPath: path].wrappedValue = value
+        self[keyPath: path].isGiven = true
     }
 
-    public func buildFilenameMatchers() {
-        indexExcludeMatchers = buildFilenameMatchers(with: indexExclude)
-        retainFilesMatchers = buildFilenameMatchers(with: retainFiles)
-        reportExcludeMatchers = buildFilenameMatchers(with: reportExclude)
-        reportIncludeMatchers = buildFilenameMatchers(with: reportInclude)
-        localizedStringCatalogExcludeMatchers = buildFilenameMatchers(with: localizedStringCatalogExclude)
+    public func apply<T: Equatable>(_ path: KeyPath<Configuration, Setting<T?>>, _ value: T?) {
+        guard let value else { return }
+
+        self[keyPath: path].wrappedValue = value
+        self[keyPath: path].isGiven = true
+    }
+
+    /// Whether some public declarations are retained, by `retain_public` or `retain_public_modules`.
+    public var retainsPublicDeclarations: Bool {
+        retainPublic || !retainPublicModules.isEmpty
+    }
+
+    /// Whether the public declarations of a file compiled into the given modules are retained.
+    public func retainsPublicDeclarations(inModules modules: Set<String>) -> Bool {
+        retainPublic || retainPublicModules.contains(where: modules.contains)
     }
 
     public var indexExcludeMatchers: [FilenameMatcher] = []
     public var retainFilesMatchers: [FilenameMatcher] = []
-    public var reportExcludeMatchers: [FilenameMatcher] = []
     public var reportIncludeMatchers: [FilenameMatcher] = []
     public var localizedStringCatalogExcludeMatchers: [FilenameMatcher] = []
+
+    /// Name of the Swift file Xcode generates for the symbols of asset catalog resources.
+    public static let generatedAssetSymbolsFileName = "GeneratedAssetSymbols.swift"
+    public static let generatedStringSymbolsFileNamePrefix = "GeneratedStringSymbols_"
+
+    /// Whether any kind of unused asset catalog symbol is detected.
+    public var detectsUnusedAssetCatalogSymbols: Bool {
+        detectUnusedAssetCatalogColors || detectUnusedAssetCatalogImages
+    }
+
+    /// Whether the file holds generated asset catalog symbols that must be analyzed, which is only the case when
+    /// unused asset catalog symbols are detected.
+    public func isAnalyzedGeneratedAssetSymbolsFile(_ path: FilePath) -> Bool {
+        detectsUnusedAssetCatalogSymbols && path.lastComponent?.string == Self.generatedAssetSymbolsFileName
+    }
+
+    /// Whether the file holds the String Catalog symbols Xcode generates (`GeneratedStringSymbols_<Table>.swift`)
+    /// and must be read, which is only the case when unused localized strings are detected.
+    public func isAnalyzedGeneratedStringSymbolsFile(_ path: FilePath) -> Bool {
+        guard !disableUnusedLocalizedStringAnalysis, path.extension == "swift",
+              let name = path.lastComponent?.string
+        else { return false }
+
+        return name.hasPrefix(Self.generatedStringSymbolsFileNamePrefix)
+    }
 
     // MARK: - Private
 
     lazy var settings: [any AbstractSetting] = [
         $project, $schemes, $excludeTargets, $excludeTests, $indexExclude, $reportExclude, $reportInclude, $outputFormat,
-        $retainPublic, $noRetainSPI, $retainFiles, $retainAssignOnlyProperties, $retainAssignOnlyPropertyTypes, $retainObjcAccessible,
-        $retainObjcAnnotated, $retainUnusedProtocolFuncParams, $retainSwiftUIPreviews, $disableRedundantPublicAnalysis,
-        $disablePlatformConditionalRetention, $disableUnusedImportAnalysis, $disableUnusedLocalizedStringAnalysis, $localizedStringCatalogExclude, $superfluousIgnoreComments, $retainUnusedImportedModules,
+        $retainPublic, $retainPublicModules, $noRetainSPI, $retainFiles, $retainAssignOnlyProperties, $retainAssignOnlyPropertyTypes, $enableUnassignedOptionalAnalysis, $retainObjcAccessible,
+        $retainJsAccessible, $retainObjcAnnotated, $retainUnusedProtocolFuncParams, $retainUnusedParametersWithoutDefault, $retainSwiftUIPreviews, $disableRedundantPublicAnalysis, $enableRedundantPublicMembers, $enableOpenFinalAnalysis, $enableEmptyExtensionAnalysis, $enableRedundantAccessLevelAnalysis, $reportUnusedTypeParameters, $reportTestOnly,
+        $disablePlatformConditionalRetention, $disableUnusedImportAnalysis, $enableUnusedSystemImports, $disableUnusedLocalizedStringAnalysis, $localizedStringCatalogExclude, $localizedStringKeyPatterns, $localizedStringKeyLiteralMatch, $retainRuntimeLocalizedKeys, $superfluousIgnoreComments, $retainUnusedImportedModules,
         $externalEncodableProtocols, $externalCodableProtocols, $externalTestCaseClasses, $verbose, $quiet, $color,
-        $disableUpdateCheck, $strict, $indexStorePath,
-        $skipBuild, $skipSchemesValidation, $cleanBuild, $buildArguments, $xcodeListArguments, $relativeResults,
-        $jsonPackageManifestPath, $retainCodableProperties, $retainEncodableProperties, $retainEquatableProperties,
-        $retainHashableProperties, $baseline, $writeBaseline,
-        $writeResults, $genericProjectConfig, $bazel, $bazelFilter, $bazelQuery, $bazelIndexStore, $bazelCheckVisibility,
+        $disableUpdateCheck, $strict, $exitCodes, $indexStorePath, $derivedDataPath,
+        $skipBuild, $skipSchemesValidation, $cleanBuild, $strictIndex, $strictIndexCoverage, $everyVariant, $variantPlatforms, $variantConfigurations, $variantConditions, $variantTriples, $indexBuiltFrom, $cacheMaxAgeDays, $cacheMaxSizeGB, $buildArguments, $xcodeListArguments, $relativeResults, $relativeResultsBase, $changedSince, $changedLines,
+        $jsonPackageManifestPath, $includeLocalPackages, $retainCodableProperties, $retainEncodableProperties, $retainEquatableProperties,
+        $retainHashableProperties, $baseline, $writeBaseline, $pruneBaseline, $strictBaseline, $baselineFormat,
+        $writeResults, $skipStdoutResults, $genericProjectConfig,
+        $bazel, $bazelFilter, $bazelQuery, $bazelIndexStore, $bazelCheckVisibility,
+        $retainSynthesizedUses, $retainAttributes, $detectUnusedAssetCatalogColors, $detectUnusedAssetCatalogImages,
+        $detectUnusedMetalFunctions, $preview,
     ]
-
-    private func buildFilenameMatchers(with patterns: [String]) -> [FilenameMatcher] {
-        // TODO: respect filesystem case sensitivity.
-        let pwd = FilePath.current.string
-        return patterns.map { FilenameMatcher(relativePattern: $0, to: pwd, caseSensitive: false) }
-    }
-
-    private func configurationPath(withUserProvided path: FilePath?) throws -> FilePath? {
-        if let path {
-            if !path.exists {
-                throw PeripheryError.pathDoesNotExist(path: path.lexicallyNormalized().string)
-            }
-
-            return path
-        }
-
-        return [Self.defaultConfigurationFile, FilePath(".periphery.yaml")].first { $0.exists }
-    }
-}
-
-protocol AbstractSetting {
-    associatedtype Value
-
-    var key: String { get }
-    var hasNonDefaultValue: Bool { get }
-    var wrappedValue: Value { get }
-
-    func assign(_ value: Any)
-}
-
-@propertyWrapper public final class Setting<Value: Equatable>: AbstractSetting {
-    typealias Setter = (Any) -> Value?
-
-    public let defaultValue: Value
-    let key: String
-
-    private let setter: Setter
-    private var value: Value
-
-    init(
-        key: String,
-        defaultValue: Value,
-        setter: @escaping Setter = { $0 as? Value }
-    ) {
-        self.key = key
-        value = defaultValue
-        self.defaultValue = defaultValue
-        self.setter = setter
-    }
-
-    public var wrappedValue: Value {
-        get { value }
-        set { value = setter(newValue) ?? defaultValue }
-    }
-
-    public var projectedValue: Setting {
-        self
-    }
-
-    var hasNonDefaultValue: Bool {
-        value != defaultValue
-    }
-
-    public func assign(_ newValue: Any) {
-        value = setter(newValue) ?? defaultValue
-    }
-}
-
-private let filePathSetter: (Any) -> FilePath? = { value in
-    if let value = value as? FilePath {
-        return value
-    } else if let value = value as? String {
-        return FilePath(value)
-    }
-
-    return nil
-}
-
-private let filePathArraySetter: (Any) -> [FilePath]? = { value in
-    if let value = value as? [FilePath] {
-        return value
-    } else if let path = value as? String {
-        return [FilePath(path)]
-    } else if let paths = value as? [String] {
-        return paths.map { FilePath($0) }
-    }
-
-    return nil
-}
-
-extension Setting where Value == [String] {
-    convenience init(
-        key: String,
-        defaultValue: Value,
-        requireDefaultValues: Bool
-    ) {
-        self.init(
-            key: key,
-            defaultValue: defaultValue,
-            setter: { value in
-                guard let typedValue = value as? [String] else { return nil }
-
-                return requireDefaultValues ? Array(Set(typedValue).union(defaultValue)) : typedValue
-            }
-        )
-    }
-}
-
-// MARK: - Yaml Encoding
-
-extension OutputFormat: Yams.ScalarRepresentable {
-    public func represented() -> Node.Scalar {
-        rawValue.represented()
-    }
-}
-
-extension FilePath: Yams.ScalarRepresentable {
-    public func represented() -> Node.Scalar {
-        string.represented()
-    }
-}
-
-extension ColorOption: Yams.ScalarRepresentable {
-    public func represented() -> Node.Scalar {
-        rawValue.represented()
-    }
 }

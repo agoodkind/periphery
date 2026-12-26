@@ -7,6 +7,8 @@ public protocol XcodeProjectlike: AnyObject {
     var type: String { get }
     var name: String { get }
     var sourceRoot: FilePath { get }
+    /// The directories of the local Swift packages the project depends on (`XCLocalSwiftPackageReference`).
+    var localPackagePaths: Set<FilePath> { get }
 
     func schemes(additionalArguments: [String]) throws -> Set<String>
 }
@@ -14,5 +16,9 @@ public protocol XcodeProjectlike: AnyObject {
 public extension XcodeProjectlike {
     var name: String {
         path.lastComponent?.stem ?? ""
+    }
+
+    var localPackagePaths: Set<FilePath> {
+        []
     }
 }

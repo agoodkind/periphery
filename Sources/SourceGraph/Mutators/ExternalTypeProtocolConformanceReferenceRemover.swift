@@ -2,10 +2,10 @@ import Configuration
 import Foundation
 import Shared
 
-final class ExternalTypeProtocolConformanceReferenceRemover: SourceGraphMutator {
+final class ExternalTypeProtocolConformanceReferenceRemover: GraphOnlyMutator {
     private let graph: SourceGraph
 
-    required init(graph: SourceGraph, configuration _: Configuration, swiftVersion _: SwiftVersion) {
+    init(graph: SourceGraph) {
         self.graph = graph
     }
 
@@ -33,7 +33,7 @@ final class ExternalTypeProtocolConformanceReferenceRemover: SourceGraphMutator 
 
                 // Retain all parameters from the protocol declaration as altering the function signature would break
                 // conformance.
-                relatedDecl.unusedParameters.forEach { graph.markRetained($0) }
+                graph.markRetained(relatedDecl.unusedParameters, reason: RetentionReason(Self.self, "parameter of a witness of an external type protocol"))
 
                 // Remove the related reference.
                 graph.remove(relatedRef)

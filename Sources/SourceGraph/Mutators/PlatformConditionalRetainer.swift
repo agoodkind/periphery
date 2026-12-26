@@ -6,18 +6,15 @@ import Shared
 /// platform appears unused. This retains:
 ///  - declarations marked `@available(<platform>, unavailable)`, as they exist for other platforms, and
 ///  - declarations whose name is written inside a platform conditional `#if` block, as the reference may live
-///    in a branch that was not compiled.
+///    in a branch that was not compiled. With `report_test_only`, a declaration whose name only test files write is
+///    retained for the tests only, so that it can still be reported as test-only.
 final class PlatformConditionalRetainer: SourceGraphMutator {
-    private static let nonReferenceableKinds: Set<Declaration.Kind> = [
+    static let nonReferenceableKinds: Set<Declaration.Kind> = [
         .module, .extension, .extensionClass, .extensionEnum, .extensionProtocol, .extensionStruct,
         .functionConstructor, .functionDestructor, .varParameter, .varLocal, .genericTypeParam,
         .functionAccessorAddress, .functionAccessorDidset, .functionAccessorGetter, .functionAccessorMutableaddress,
         .functionAccessorSetter, .functionAccessorWillset, .functionAccessorRead, .functionAccessorModify,
         .functionAccessorInit,
-    ]
-    private static let typeKinds: Set<Declaration.Kind> = [
-        .class, .struct, .enum, .protocol, .typealias,
-        .extensionClass, .extensionEnum, .extensionProtocol, .extensionStruct,
     ]
 
     private let graph: SourceGraph
@@ -32,65 +29,48 @@ final class PlatformConditionalRetainer: SourceGraphMutator {
         guard !configuration.disablePlatformConditionalRetention else { return }
 
         let names = graph.platformConditionalNames
-        let declarationCounts = countReferenceableDeclarations(named: names)
-        let typeNames = typeDeclarationNames()
+        let namesOutsideTestFiles = configuration.reportTestOnly ? self.namesOutsideTestFiles() : names
 
         for decl in graph.allDeclarations {
             if isUnavailableOnPlatform(decl) {
-                graph.markRetained(decl)
-                graph.markRetained(decl.descendentDeclarations)
-            } else if !Self.nonReferenceableKinds.contains(decl.kind),
-                      let use = names[Self.baseName(of: decl.name)],
-                      isReferenced(decl, use: use, declarationCounts: declarationCounts, typeNames: typeNames)
+                graph.markRetained(decl, reason: RetentionReason(Self.self, "unavailable on a platform, so it exists for the others"))
+                graph.markRetained(
+                    decl.descendentDeclarations,
+                    reason: RetentionReason(Self.self, "within a declaration unavailable on a platform")
+                )
+            } else if !names.isEmpty,
+                      !Self.nonReferenceableKinds.contains(decl.kind),
+                      names.contains(Self.baseName(of: decl.name))
             {
-                graph.markRetained(decl)
+                if namesOutsideTestFiles.contains(Self.baseName(of: decl.name)) {
+                    graph.markRetained(decl, reason: RetentionReason(Self.self, namingDetail(for: decl)))
+                } else {
+                    // Only tests name it: the full walk keeps it, the walk from the app does not start from it.
+                    graph.markRetainedForTestsOnly(decl, reason: RetentionReason(Self.self, namingDetail(for: decl, onlyTestFiles: true)))
+                }
             }
         }
     }
 
     // MARK: - Private
 
-    private func countReferenceableDeclarations(named names: [String: PlatformConditionalNameUse]) -> [String: Int] {
-        var counts: [String: Int] = [:]
-        guard !names.isEmpty else { return counts }
-
-        for decl in graph.allDeclarations where !Self.nonReferenceableKinds.contains(decl.kind) {
-            let baseName = Self.baseName(of: decl.name)
-
-            if names[baseName] != nil {
-                counts[baseName, default: 0] += 1
-            }
-        }
-
-        return counts
+    private func namesOutsideTestFiles() -> Set<String> {
+        graph.platformConditionalNamesByFile
+            .filter { !$0.key.isTestFile }
+            .reduce(into: Set<String>()) { $0.formUnion($1.value) }
     }
 
-    private func typeDeclarationNames() -> Set<String> {
-        graph.declarations(ofKinds: Self.typeKinds).mapSet { Self.baseName(of: $0.name) }
+    private func namingDetail(for decl: Declaration, onlyTestFiles: Bool = false) -> String {
+        let name = Self.baseName(of: decl.name)
+        let files = graph.platformConditionalNamesByFile
+            .filter { $0.value.contains(name) }
+            .map(\.key.path.string)
+            .sorted()
+        let detail = "its name is written in a platform conditional `#if` block of \(files.joined(separator: ", "))"
+        return onlyTestFiles ? detail + ", only in test files, so the app does not use it through this retention" : detail
     }
 
-    /// The function checks declarations with a base name used in inactive platform-conditional code.
-    /// When multiple referenceable declarations share that name, it restricts matches only if every reference states a
-    /// receiver and every receiver identifies a scanned type or extension.
-    /// Under those conditions, it returns `true` only for members of recorded receiver types; otherwise, it returns
-    /// `true` for every declaration with that name.
-    private func isReferenced(
-        _ decl: Declaration,
-        use: PlatformConditionalNameUse,
-        declarationCounts: [String: Int],
-        typeNames: Set<String>
-    ) -> Bool {
-        let baseName = Self.baseName(of: decl.name)
-        guard declarationCounts[baseName, default: 0] > 1,
-              !use.hasUnknownReceiver,
-              use.receiverNames.isSubset(of: typeNames),
-              let parent = decl.parent
-        else { return true }
-
-        return use.receiverNames.contains(Self.baseName(of: parent.name))
-    }
-
-    private static func baseName(of declarationName: String) -> String {
+    static func baseName(of declarationName: String) -> String {
         declarationName.prefix { $0 != "(" }.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
     }
 

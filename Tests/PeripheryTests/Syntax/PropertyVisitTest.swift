@@ -12,7 +12,7 @@ final class PropertyVisitTest: XCTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         let shell = ShellImpl(logger: Logger(quiet: true, verbose: false, colorMode: .never))
-        let swiftVersion = SwiftVersion(shell: shell)
+        let swiftVersion = try SwiftVersion(shell: shell)
         let multiplexingVisitor = try MultiplexingSyntaxVisitor(file: fixturePath, swiftVersion: swiftVersion)
         let visitor = multiplexingVisitor.add(DeclarationSyntaxVisitor.self)
         multiplexingVisitor.visit()
@@ -124,6 +124,49 @@ final class PropertyVisitTest: XCTestCase {
         let result = results[fixtureLocation(line: 22)]!
         XCTAssertEqual(result.variableType, "Bool")
         XCTAssertEqual(result.variableTypeLocations, [fixtureLocation(line: 22, column: 32)])
+    }
+
+    func testOptionalTypeMetadata() {
+        let nonOptional = results[fixtureLocation(line: 22)]!
+        XCTAssertFalse(nonOptional.isOptionalType)
+        XCTAssertTrue(nonOptional.hasNonNilInitialValue)
+
+        let unassigned = results[fixtureLocation(line: 23)]!
+        XCTAssertTrue(unassigned.isOptionalType)
+        XCTAssertFalse(unassigned.hasNonNilInitialValue)
+
+        let nilInitialized = results[fixtureLocation(line: 24)]!
+        XCTAssertTrue(nilInitialized.isOptionalType)
+        XCTAssertFalse(nilInitialized.hasNonNilInitialValue)
+
+        let implicitlyUnwrapped = results[fixtureLocation(line: 25)]!
+        XCTAssertTrue(implicitlyUnwrapped.isOptionalType)
+        XCTAssertFalse(implicitlyUnwrapped.hasNonNilInitialValue)
+
+        let generic = results[fixtureLocation(line: 26)]!
+        XCTAssertTrue(generic.isOptionalType)
+        XCTAssertFalse(generic.hasNonNilInitialValue)
+
+        let qualified = results[fixtureLocation(line: 27)]!
+        XCTAssertTrue(qualified.isOptionalType)
+        XCTAssertTrue(qualified.hasNonNilInitialValue)
+
+        let tupleElementA = results[fixtureLocation(line: 28, column: 10)]!
+        XCTAssertTrue(tupleElementA.isOptionalType)
+        XCTAssertFalse(tupleElementA.hasNonNilInitialValue)
+
+        let tupleElementB = results[fixtureLocation(line: 28, column: 33)]!
+        XCTAssertTrue(tupleElementB.isOptionalType)
+        XCTAssertTrue(tupleElementB.hasNonNilInitialValue)
+    }
+
+    func testSetterAccessModifier_doesNotSetAccessibility() {
+        let privateSetter = results[fixtureLocation(line: 29, column: 22)]!
+        XCTAssertNil(privateSetter.accessibility)
+        XCTAssertTrue(privateSetter.modifiers.contains("private"))
+
+        let internalSetter = results[fixtureLocation(line: 30, column: 30)]!
+        XCTAssertEqual(internalSetter.accessibility, .public)
     }
 
     // MARK: - Private

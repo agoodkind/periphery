@@ -7,6 +7,12 @@ final class SwiftUIRetainer: SourceGraphMutator {
     private let configuration: Configuration
     private static let specialProtocolNames = ["LibraryContentProvider"]
     private static let applicationDelegateAdaptorStructNames = ["UIApplicationDelegateAdaptor", "NSApplicationDelegateAdaptor"]
+    /// SDK protocols whose only requirements are underscored. The index store records no `overrideOf` relation for
+    /// them, so the witness is retained by name on every type conforming to the protocol.
+    private static let underscoredRequirementsByProtocolUsr = [
+        "s:7SwiftUI14TextFieldStyleP": ["_body(configuration:)"],
+        "s:7SwiftUI10ShapeStyleP": ["_apply(to:)"],
+    ]
     static let previewRegistryUsr = "s:21DeveloperToolsSupport15PreviewRegistryP"
 
     required init(graph: SourceGraph, configuration: Configuration, swiftVersion _: SwiftVersion) {
@@ -15,48 +21,13 @@ final class SwiftUIRetainer: SourceGraphMutator {
     }
 
     func mutate() {
-        associateStatePropertyReads()
         retainSpecialProtocolConformances()
         retainApplicationDelegateAdaptors()
+        retainUnderscoredProtocolRequirements()
         unretainPreviewMacroExpansions()
     }
 
     // MARK: - Private
-
-    private func associateStatePropertyReads() {
-        for reference in graph.allReferences where reference.isExplicitRead {
-            guard let generated = graph.declaration(withUsr: reference.usr),
-                  generated.isImplicit,
-                  generated.kind == .varInstance
-            else { continue }
-            guard generated.name.hasPrefix("$") || generated.name.hasPrefix("_") else { continue }
-            guard let owner = generated.parent else { continue }
-
-            let propertyName = String(generated.name.dropFirst())
-            let properties = owner.declarations.filter {
-                !$0.isImplicit && $0.kind == .varInstance && $0.name == propertyName &&
-                    $0.references.contains(where: { $0.usr == "s:7SwiftUI5Stateyycfm" })
-            }
-            guard properties.count == 1, let property = properties.first else { continue }
-
-            // Preserve the source caller. Implicit state accessors are retained independently.
-            for usr in property.usrs {
-                let read = Reference(
-                    name: property.name,
-                    kind: .normal,
-                    declarationKind: property.kind,
-                    usr: usr,
-                    location: reference.location
-                )
-                read.parent = reference.parent
-                if let parent = read.parent {
-                    graph.add(read, from: parent)
-                } else {
-                    graph.addRootReference(read)
-                }
-            }
-        }
-    }
 
     private func retainSpecialProtocolConformances() {
         var names = Self.specialProtocolNames
@@ -69,11 +40,28 @@ final class SwiftUIRetainer: SourceGraphMutator {
             .declarations(ofKinds: [.class, .struct, .enum])
             .lazy
             .filter {
-                $0.related.contains {
+                self.graph.inheritedTypeReferences(of: $0).contains {
                     self.graph.isExternal($0) && $0.declarationKind == .protocol && names.contains($0.name)
                 }
             }
-            .forEach { graph.markRetained($0) }
+            .forEach { graph.markRetainedWithAncestors($0, reason: RetentionReason(Self.self, "conforms to a SwiftUI protocol discovered at runtime")) }
+    }
+
+    private func retainUnderscoredProtocolRequirements() {
+        for decl in graph.declarations(ofKinds: [.class, .struct, .enum]) {
+            let witnessNames = decl.related
+                .lazy
+                .filter { $0.declarationKind == .protocol }
+                .compactMap { Self.underscoredRequirementsByProtocolUsr[$0.usr] }
+                .joined()
+
+            for name in witnessNames {
+                decl.declarations
+                    .lazy
+                    .filter { $0.kind == .functionMethodInstance && $0.name == name }
+                    .forEach { graph.markRetained($0, reason: RetentionReason(Self.self, "SwiftUI requirement used at runtime")) }
+            }
+        }
     }
 
     private func retainApplicationDelegateAdaptors() {
@@ -87,7 +75,7 @@ final class SwiftUIRetainer: SourceGraphMutator {
                     ($0.declarationKind == .struct || $0.declarationKind == .enum) && Self.applicationDelegateAdaptorStructNames.contains($0.name)
                 }
             }
-            .forEach { graph.markRetained($0) }
+            .forEach { graph.markRetained($0, reason: RetentionReason(Self.self, "SwiftUI requirement used at runtime")) }
     }
 
     private func unretainPreviewMacroExpansions() {

@@ -3,11 +3,11 @@ import Foundation
 import Shared
 
 /// Retains references from non-Swift assets, such as interface builder, Info.plist and CoreData models.
-final class AssetReferenceRetainer: SourceGraphMutator {
+final class AssetReferenceRetainer: GraphOnlyMutator {
     private let graph: SourceGraph
     private let interfaceBuilderPropertyRetainer: InterfaceBuilderPropertyRetainer
 
-    required init(graph: SourceGraph, configuration _: Configuration, swiftVersion _: SwiftVersion) {
+    init(graph: SourceGraph) {
         self.graph = graph
         interfaceBuilderPropertyRetainer = .init(graph: graph)
     }
@@ -22,6 +22,9 @@ final class AssetReferenceRetainer: SourceGraphMutator {
             result.formUnion(refs.runtimeAttributes)
         }
         interfaceBuilderPropertyRetainer.retainPropertiesDeclaredInExtensions(referencedAttributes: allRuntimeAttributes)
+        interfaceBuilderPropertyRetainer.retainActionsSentToFirstResponder(
+            ibReferencesByClass[AssetReference.firstResponderName]?.actions ?? []
+        )
 
         graph
             .declarations(ofKind: .class)
@@ -35,12 +38,12 @@ final class AssetReferenceRetainer: SourceGraphMutator {
                 return nil
             }
             .forEach { references, declaration in
-                graph.markRetained(declaration)
+                graph.markRetained(declaration, reason: RetentionReason(Self.self, "referenced by a resource file"))
 
                 let sources = Set(references.map(\.source))
 
                 if sources.contains(.xcDataModel) {
-                    // ValueTransformer subclasses are referenced by generated code that Periphery cannot analyze.
+                    // ValueTransformer subclasses are referenced by generated code that periphery cannot analyze.
                     graph.unmarkRedundantPublicAccessibility(declaration)
                     declaration.descendentDeclarations.forEach { graph.unmarkRedundantPublicAccessibility($0) }
                 }

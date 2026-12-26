@@ -158,13 +158,13 @@ final class Fixture {
         let scripts = checkout.directory.appendingPathComponent("scripts", isDirectory: true)
         try files.createDirectory(at: sources, withIntermediateDirectories: true)
         try files.createDirectory(at: scripts, withIntermediateDirectories: true)
-        try "let PeripheryVersion = \"\(Self.initialVersion)\"\n".write(
+        try "public let PeripheryVersion = \"\(Self.initialVersion)\"\n".write(
             to: sources.appendingPathComponent("Version.swift"), atomically: true, encoding: .utf8
         )
         try "#!/usr/bin/env bash\nVERSION=\(Self.initialVersion)\n".write(
             to: scripts.appendingPathComponent("install.sh"), atomically: true, encoding: .utf8
         )
-        try checkout.git(["add", "Sources/Frontend/Version.swift", "scripts/install.sh"])
+        try checkout.git(["add", "Sources/Shared/Version.swift", "scripts/install.sh"])
         _ = try checkout.commit("Initialize release fixture")
         return checkout
     }
@@ -241,7 +241,7 @@ func expectAllocation(_ result: PrepareResult, _ checkout: Checkout, version: St
     try expect(reserved["\(reservationNamespace)\(version)"] == commit, "origin must hold reservation \(version) at \(commit)")
     let tags = try checkout.remoteRefs("refs/tags/\(version)")
     try expect(tags["refs/tags/\(version)"] == commit, "origin must hold tag \(version) at \(commit) before the build")
-    try expect(checkout.contents("Sources/Frontend/Version.swift").contains("\"\(version)\""), "Version.swift must contain \(version)")
+    try expect(checkout.contents("Sources/Shared/Version.swift").contains("\"\(version)\""), "Version.swift must contain \(version)")
     try expect(checkout.contents("scripts/install.sh").contains("VERSION=\(version)\n"), "install.sh must contain \(version)")
 }
 
@@ -279,7 +279,7 @@ func testNoneOnly(_ release: URL) throws {
         try expect(result.values["release"] == "false", "a release:none range must not publish:\n\(result.output)")
         try expect(result.values["version"] == nil, "a release:none range must not choose a version")
         try expect(checkout.remoteRefs("\(reservationNamespace)*").isEmpty, "a release:none range must not reserve a version")
-        try expect(checkout.contents("Sources/Frontend/Version.swift").contains(Fixture.initialVersion),
+        try expect(checkout.contents("Sources/Shared/Version.swift").contains(Fixture.initialVersion),
                    "a release:none range must not stamp Version.swift")
     }
 }
@@ -746,7 +746,7 @@ func testSourceArchive(_ release: URL) throws {
     try files.createDirectory(at: extraction, withIntermediateDirectories: true)
     try run("tar", ["-xzf", archive.path, "-C", extraction.path], at: fixture.root)
     let extracted = Checkout(directory: extraction.appendingPathComponent("periphery-\(version)"))
-    try expect(try extracted.contents("Sources/Frontend/Version.swift").contains("\"\(version)\""), "Source archive must stamp Version.swift")
+    try expect(try extracted.contents("Sources/Shared/Version.swift").contains("\"\(version)\""), "Source archive must stamp Version.swift")
     try expect(try extracted.contents("scripts/install.sh").contains("VERSION=\(version)"), "Source archive must stamp install.sh")
     try expect(try extracted.contents("MODULE.bazel").contains("name = \"agoodkind-periphery\""), "Source archive must use the registry module name")
     try expect(try extracted.contents("MODULE.bazel").contains("repo_name = \"periphery\""), "Source archive must preserve internal repository labels")

@@ -12,7 +12,7 @@ final class SyncedGroupProjectTest: XCTestCase {
         super.setUp()
         let logger = Logger(quiet: true, verbose: false, colorMode: .never)
         let shell = ShellImpl(logger: logger)
-        let xcodebuild = Xcodebuild(shell: shell, logger: logger)
+        let xcodebuild = Xcodebuild(shell: shell, logger: logger, cacheDirectory: TestCacheDirectory.path)
         var loadedProjectPaths: Set<FilePath> = []
         project = try! XcodeProject(
             path: SyncedGroupProjectPath,
@@ -65,17 +65,17 @@ final class SyncedGroupProjectTest: XCTestCase {
 
     func testDoesNotDuplicateFilesReferencedByBothGroupAndBuildPhase() throws {
         let target = try identifiedTarget("App")
-        let relativePaths = target.files(kind: .interfaceBuilder).map { $0.relativeTo(SyncedGroupProjectRoot).string }
+        let relativePaths = target.files(kind: .interfaceBuilder).map { RealPath.relative($0, to: SyncedGroupProjectRoot).string }
 
-        XCTAssertEqual(relativePaths.count(where: { $0.hasSuffix("Referenced.xib") }), 1)
-        XCTAssertEqual(relativePaths.count(where: { $0.hasSuffix("Included.xib") }), 1)
+        XCTAssertEqual(relativePaths.filter { $0.hasSuffix("Referenced.xib") }.count, 1)
+        XCTAssertEqual(relativePaths.filter { $0.hasSuffix("Included.xib") }.count, 1)
     }
 
     func testDoesNotTreatSynchronizedGroupPlistsAsInfoPlists() throws {
         let target = try identifiedTarget("Widget")
 
         XCTAssertEqual(
-            target.files(kind: .infoPlist).map { $0.relativeTo(SyncedGroupProjectRoot).string },
+            target.files(kind: .infoPlist).map { RealPath.relative($0, to: SyncedGroupProjectRoot).string },
             ["Synced/Info.plist"]
         )
     }
@@ -89,8 +89,8 @@ final class SyncedGroupProjectTest: XCTestCase {
     }
 
     private func interfaceBuilderFiles(of name: String) throws -> Set<String> {
-        try Set(identifiedTarget(name).files(kind: .interfaceBuilder).map {
-            $0.relativeTo(SyncedGroupProjectRoot).string
+        Set(try identifiedTarget(name).files(kind: .interfaceBuilder).map {
+            RealPath.relative($0, to: SyncedGroupProjectRoot).string
         })
     }
 }

@@ -1,6 +1,36 @@
 // swift-tools-version:5.10
 import PackageDescription
 
+// Fixtures that need SwiftUI, SwiftData or the Objective-C runtime; their tests are macOS-only.
+#if os(Linux)
+let retentionFixturesExcludedOnLinux = [
+    "AssetCatalogs",
+    "testDetectsUnusedAssetCatalogColors.swift",
+    "testObjcOptionalProtocolMembersInExtension.swift",
+    "testRetainsMacroStatePropertyInitializedViaBackingStorage.swift",
+    "testRetainsMacroStatePropertyReferencedOnlyViaBackingStorage.swift",
+    "testRetainsMacroStatePropertyReferencedOnlyViaProjectedValue.swift",
+    "testRetainsPropertyWrapperPropertiesReferencedOnlyViaProjectedValue.swift",
+    "testRetainsSoleInitializerOfMacroModelClass.swift",
+    "testRetainsViewExtensionMembersCalledInPostfixPlatformConditionalBlock.swift",
+]
+let knownSwiftBugsFixturesExcludedOnLinux = ["testOptionalObjcMethodInSubclassIsRelated.swift"]
+#else
+let retentionFixturesExcludedOnLinux: [String] = []
+let knownSwiftBugsFixturesExcludedOnLinux: [String] = []
+#endif
+
+// `@c`, `@section` and `@used` need Swift 6.2; their tests are macOS-only.
+#if compiler(>=6.2)
+let linkageFixturesNeedingSwift62: [String] = []
+#else
+let linkageFixturesNeedingSwift62 = [
+    "testRetainsCFunction.swift",
+    "testRetainsSectionGlobal.swift",
+    "testRetainsUsedGlobal.swift",
+]
+#endif
+
 var targets: [PackageDescription.Target] = [
     .target(
         name: "ExternalModuleFixtures"
@@ -45,11 +75,44 @@ var targets: [PackageDescription.Target] = [
         path: "Sources/UnusedImportFixtures/D"
     ),
     .target(
+        name: "UnusedSystemImportFixtures"
+    ),
+    .target(
+        name: "UnusedImportDistributedFixtures"
+    ),
+    .target(
+        name: "UnusedImportScopedSupportFixtures",
+        path: "Sources/UnusedImportScopedFixtures/Support"
+    ),
+    .target(
+        name: "UnusedImportScopedClientFixtures",
+        dependencies: [
+            .target(name: "UnusedImportScopedSupportFixtures")
+        ],
+        path: "Sources/UnusedImportScopedFixtures/Client"
+    ),
+    .target(
+        name: "UnusedImportPlatformSupportFixtures",
+        path: "Sources/UnusedImportPlatformFixtures/Support"
+    ),
+    .target(
+        name: "UnusedImportPlatformClientFixtures",
+        dependencies: [
+            .target(name: "UnusedImportPlatformSupportFixtures")
+        ],
+        path: "Sources/UnusedImportPlatformFixtures/Client"
+    ),
+    .target(
+        name: "UnusedImportPlatformSystemFixtures",
+        path: "Sources/UnusedImportPlatformFixtures/System"
+    ),
+    .target(
         name: "RetentionFixtures",
         dependencies: [
             .target(name: "ExternalModuleFixtures"),
             .target(name: "UnusedModuleFixtures")
-        ]
+        ],
+        exclude: retentionFixturesExcludedOnLinux
     ),
     .target(
         name: "UnusedParameterFixtures",
@@ -58,10 +121,45 @@ var targets: [PackageDescription.Target] = [
         ]
     ),
     .target(
+        name: "KnownSwiftBugsFixtures",
+        exclude: knownSwiftBugsFixturesExcludedOnLinux
+    ),
+    .target(
+        name: "UnusedParameterRetentionFixtures"
+    ),
+    .target(
         name: "TypeSyntaxInspectorFixtures"
     ),
     .target(
         name: "DeclarationVisitorFixtures"
+    ),
+    .target(
+        name: "UnassignedOptionalFixtures"
+    ),
+    .target(
+        name: "LinkageRetentionFixtures",
+        exclude: linkageFixturesNeedingSwift62,
+        swiftSettings: [
+            .unsafeFlags(["-enable-experimental-feature", "Extern"]) // For the @_extern(c) declarations.
+        ]
+    ),
+    .target(
+        name: "DynamicCallableRetentionFixtures"
+    ),
+    .target(
+        name: "DynamicCallableSupportFixtures"
+    ),
+    .target(
+        name: "DynamicCallableCrossModuleFixtures",
+        dependencies: [
+            .target(name: "DynamicCallableSupportFixtures")
+        ]
+    ),
+    .target(
+        name: "UnassignedOptionalKeyPathFixtures"
+    ),
+    .target(
+        name: "EnumCaseRetentionFixtures"
     ),
 ]
 
@@ -78,6 +176,23 @@ targets.append(contentsOf: [
     ),
     .target(
         name: "AppIntentsRetentionFixtures"
+    ),
+    .target(
+        name: "SwiftUIWidgetRetentionFixtures"
+    ),
+    .target(
+        name: "AppIntentsMetadataRetentionFixtures"
+    ),
+    .target(
+        name: "RetainedAncestorRetentionFixtures"
+    ),
+    .target(
+        name: "UnusedAssetCatalogImageFixtures"
+    ),
+    // The .metal files are read as plain files, never compiled.
+    .target(
+        name: "MetalFunctionFixtures",
+        exclude: ["Shaders"]
     )
 ])
 #endif

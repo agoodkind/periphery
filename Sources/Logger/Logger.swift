@@ -1,3 +1,4 @@
+import CStdio
 import Foundation
 
 #if canImport(os)
@@ -32,15 +33,23 @@ public struct Logger: Sendable {
     let quiet: Bool
     let verbose: Bool
     let colorMode: LoggerColorMode
+    let messagesToStderr: Bool
 
     #if canImport(os)
         let signposter = OSSignposter()
     #endif
 
     public var isColoredOutputEnabled: Bool {
+        isColoredOutputEnabled(for: standardOutput)
+    }
+
+    private func isColoredOutputEnabled(for stream: UnsafeMutablePointer<FILE>) -> Bool {
         switch colorMode {
         case .auto:
-            isColorOutputCapable
+            Self.isColorCapable(
+                environment: ProcessInfo.processInfo.environment,
+                isTerminal: isatty(fileno(stream)) != 0
+            )
         case .always:
             true
         case .never:
@@ -48,19 +57,27 @@ public struct Logger: Sendable {
         }
     }
 
+    /// - Parameter messagesToStderr: Sends `info` and `debug` messages to stderr instead of stdout, so that stdout
+    ///   only carries what is written with ``output(_:)``.
     public init(
         quiet: Bool,
         verbose: Bool,
-        colorMode: LoggerColorMode
+        colorMode: LoggerColorMode,
+        messagesToStderr: Bool = false
     ) {
         self.quiet = quiet
         self.verbose = verbose
         self.colorMode = colorMode
+        self.messagesToStderr = messagesToStderr
         outputQueue = DispatchQueue(label: "Logger.outputQueue")
     }
 
     public func colorize(_ text: String, _ color: ANSIColor) -> String {
-        guard isColoredOutputEnabled else { return text }
+        colorize(text, color, for: standardOutput)
+    }
+
+    private func colorize(_ text: String, _ color: ANSIColor, for stream: UnsafeMutablePointer<FILE>) -> String {
+        guard isColoredOutputEnabled(for: stream) else { return text }
 
         return "\(color.rawValue)\(text)\u{001B}[0;0m"
     }
@@ -72,39 +89,53 @@ public struct Logger: Sendable {
     public func info(_ text: String, canQuiet: Bool = true) {
         guard !(quiet && canQuiet) else { return }
 
-        log(text, output: stdout)
+        log(text, output: messageStream)
     }
 
     public func debug(_ text: String) {
         guard verbose else { return }
 
-        log(text, output: stdout)
+        log(text, output: messageStream)
     }
 
-    public func warn(_ text: String, newlinePrefix: Bool = false) {
-        guard !quiet else { return }
+    /// Writes the primary output of the program, e.g. the formatted results, to stdout. It is neither silenced by
+    /// `quiet` nor redirected by `messagesToStderr`.
+    public func output(_ text: String) {
+        log(text, output: standardOutput)
+    }
+
+    /// - Parameter canQuiet: Whether `quiet` silences the warning; a mistake the user must see, such as a misspelt
+    ///   configuration key, passes `false`.
+    public func warn(_ text: String, newlinePrefix: Bool = false, canQuiet: Bool = true) {
+        guard !(quiet && canQuiet) else { return }
 
         if newlinePrefix {
-            log("", output: stderr)
+            log("", output: standardError)
         }
-        warnAlways(text)
+        let text = colorize("warning: ", .boldYellow, for: standardError) + text
+        log(text, output: standardError)
     }
 
-    public func warnAlways(_ text: String) {
-        let text = colorize("warning: ", .boldYellow) + text
-        log(text, output: stderr)
-    }
-
-    // periphery:ignore
     public func error(_ text: String) {
-        let text = colorize("error: ", .boldRed) + text
-        log(text, output: stderr)
+        let text = colorize("error: ", .boldRed, for: standardError) + text
+        log(text, output: standardError)
     }
 
     public func beginInterval(_ name: StaticString) -> SignpostInterval {
         #if canImport(os)
             let id = signposter.makeSignpostID()
             let state = signposter.beginInterval(name, id: id)
+            return .init(name: name, state: state)
+        #else
+            return SignpostInterval()
+        #endif
+    }
+
+    /// An interval whose `detail`, such as the build variant, tells apart the intervals of the same name.
+    public func beginInterval(_ name: StaticString, detail: String) -> SignpostInterval {
+        #if canImport(os)
+            let id = signposter.makeSignpostID()
+            let state = signposter.beginInterval(name, id: id, "\(detail, privacy: .public)")
             return .init(name: name, state: state)
         #else
             return SignpostInterval()
@@ -119,20 +150,27 @@ public struct Logger: Sendable {
 
     // MARK: - Private
 
+    private var messageStream: UnsafeMutablePointer<FILE> {
+        messagesToStderr ? standardError : standardOutput
+    }
+
     func log(_ line: String, output: UnsafeMutablePointer<FILE>) {
         _ = outputQueue.sync { fputs(line + "\n", output) }
     }
 
-    private var isColorOutputCapable: Bool = {
-        guard let term = ProcessInfo.processInfo.environment["TERM"],
+    /// `auto` colors a stream only when it is a terminal, `TERM` is set and not `dumb`, and `NO_COLOR` is unset or
+    /// empty (https://no-color.org).
+    static func isColorCapable(environment: [String: String], isTerminal: Bool) -> Bool {
+        guard isTerminal,
+              let term = environment["TERM"],
               term.lowercased() != "dumb",
-              isatty(fileno(stdout)) != 0
+              environment["NO_COLOR", default: ""].isEmpty
         else {
             return false
         }
 
         return true
-    }()
+    }
 }
 
 public struct ContextualLogger: Sendable {
@@ -147,8 +185,8 @@ public struct ContextualLogger: Sendable {
         logger.debug("[\(context)] \(text)")
     }
 
-    public func warnAlways(_ text: String) {
-        logger.warnAlways(text)
+    public func warn(_ text: String) {
+        logger.warn(text)
     }
 
     public func beginInterval(_ name: StaticString) -> SignpostInterval {
@@ -171,3 +209,11 @@ public struct ContextualLogger: Sendable {
         init() {}
     }
 #endif
+
+private var standardOutput: UnsafeMutablePointer<FILE> {
+    periphery_stdout()!
+}
+
+private var standardError: UnsafeMutablePointer<FILE> {
+    periphery_stderr()!
+}

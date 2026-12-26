@@ -1,0 +1,36 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "probe.app.key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "probe.app.key"
+          }
+        }
+      }
+    },
+    "probe.shared.key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "probe.shared.key"
+          }
+        }
+      }
+    },
+    "probe.test.key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "probe.test.key"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

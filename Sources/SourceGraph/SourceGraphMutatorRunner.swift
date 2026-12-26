@@ -11,8 +11,15 @@ public final class SourceGraphMutatorRunner {
         // Must come before ExtensionReferenceBuilder.
         AccessibilityCascader.self,
         ObjCAccessibleRetainer.self,
+        JSExportRetainer.self,
+        // Must come before RedundantExplicitPublicAccessibilityMarker, which skips retained declarations.
+        LinkageAttributeRetainer.self,
         // Must come before ExtensionReferenceBuilder so that it can detect redundant accessibility on extensions.
         RedundantExplicitPublicAccessibilityMarker.self,
+        // Must come before ProtocolConformanceReferenceBuilder, which rewrites related references.
+        OpenFinalAccessibilityMarker.self,
+        // Must come before ExtensionReferenceBuilder, which moves extension members to the extended type.
+        RedundantAccessLevelMarker.self,
         GenericClassAndStructConstructorReferenceBuilder.self,
         // Must come before ProtocolExtensionReferenceBuilder because it removes references
         // from the extension to the protocol, thus making them appear to be unknown.
@@ -26,6 +33,9 @@ public final class SourceGraphMutatorRunner {
         ProtocolExtensionReferenceBuilder.self,
         ProtocolConformanceReferenceBuilder.self,
         ExternalTypeProtocolConformanceReferenceRemover.self,
+        // Must come before ComplexPropertyAccessorReferenceBuilder, which treats accessors that hold references as
+        // explicit implementations.
+        ObservationMacroReferenceEliminator.self,
         ComplexPropertyAccessorReferenceBuilder.self,
         EnumCaseReferenceBuilder.self,
         DefaultConstructorReferenceBuilder.self,
@@ -36,7 +46,10 @@ public final class SourceGraphMutatorRunner {
         UnusedParameterRetainer.self,
         AssetReferenceRetainer.self,
         LocalizedStringRetainer.self,
+        MetalFunctionRetainer.self,
         EntryPointAttributeRetainer.self,
+        AttributeRetainer.self,
+        AssetCatalogSymbolRetainer.self,
         PubliclyAccessibleRetainer.self,
         XCTestRetainer.self,
         SwiftTestingRetainer.self,
@@ -44,16 +57,22 @@ public final class SourceGraphMutatorRunner {
         AppIntentsRetainer.self,
         StringInterpolationAppendInterpolationRetainer.self,
         PropertyWrapperRetainer.self,
+        SideEffectPropertyRetainer.self,
+        MacroWrappedPropertyReferenceBuilder.self,
         ResultBuilderRetainer.self,
         CodablePropertyRetainer.self,
         EquatableHashablePropertyRetainer.self,
+        SynthesizedUseRetainer.self,
         ExternalOverrideRetainer.self,
         PlatformConditionalRetainer.self,
 
         AncestralReferenceEliminator.self,
         AssignOnlyPropertyReferenceEliminator.self,
+        UnassignedOptionalPropertyMarker.self,
 
         UsedDeclarationMarker.self,
+        // Must come after UsedDeclarationMarker as it groups the used and unused symbols of each asset.
+        AssetCatalogSymbolMarker.self,
         RedundantProtocolMarker.self,
     ]
 
@@ -70,6 +89,8 @@ public final class SourceGraphMutatorRunner {
     }
 
     public func perform() throws {
+        warnAboutUnscannedRetainedPublicModules()
+
         for mutator in mutators {
             let elapsed = try Benchmark.measure {
                 let interval = logger.beginInterval("mutator:run")
@@ -78,5 +99,15 @@ public final class SourceGraphMutatorRunner {
             }
             logger.debug("\(mutator) (\(elapsed)s)")
         }
+    }
+
+    // MARK: - Private
+
+    /// A module of `retain_public_modules` that is not scanned, misspelt or excluded, retains nothing.
+    private func warnAboutUnscannedRetainedPublicModules() {
+        let modules = configuration.retainPublicModules.filter { !graph.isModuleIndexed($0) }
+        guard !modules.isEmpty else { return }
+
+        logger.warn("retain_public_modules lists modules that are not scanned, whose public declarations are therefore not retained: \(modules.joined(separator: ", "))")
     }
 }
